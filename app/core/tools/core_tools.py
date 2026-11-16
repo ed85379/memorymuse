@@ -254,55 +254,97 @@ def format_tool_results_for_history(tool_results: list[dict]) -> str | None:
 
     return "\n".join(rendered) or None
 
+def materialize_mcp_tool(schema, connection):
+    tool = dict(schema)
+
+    mcp_config = muse_settings.get_section("mcp_config") or {}
+
+    server_url_setting = connection["server_url_setting"]
+    server_url = mcp_config.get(server_url_setting)
+    if not server_url:
+        raise ValueError(
+            f"Missing MCP server URL setting: mcp_config.{server_url_setting}"
+        )
+
+    tool["server_url"] = server_url
+
+    token_setting = connection.get("bearer_token_setting")
+    if token_setting:
+        token = mcp_config.get(token_setting)
+        if not token:
+            raise ValueError(
+                f"Missing MCP bearer token setting: mcp_config.{token_setting}"
+            )
+
+        tool["authorization"] = token.strip()
+
+    return tool
+
 # Registry
 
-OPENAI_NATIVE_TOOLS = {"web_search"}
-
 def build_tool_bundle(tool_names):
-    selected = []
-    native_tool_names = []
-
-    for name in tool_names:
-        if name in OPENAI_NATIVE_TOOLS:
-            native_tool_names.append(name)
-        else:
-            selected.append(tool_registry.get(name))
-
     tools = []
     allowed_tools = []
     ui_meta = {}
     handlers = {}
 
-    for name in native_tool_names:
-        if name == "web_search":
-            tools.append({"type": "web_search"})
-            allowed_tools.append({"type": "web_search"})
+    for registry_name in tool_names:
+        entry = tool_registry.get(registry_name)
+        if not entry:
+            raise ValueError(f"Unknown tool: {registry_name}")
 
-    for entry in selected:
-        name = entry["schema"]["name"]
+        schema = entry["schema"]
+        tool_type = schema["type"]
 
-        tools.append(entry["schema"])
+        if tool_type == "function":
+            function_name = schema["name"]
 
-        allowed_tools.append({
-            "type": "function",
-            "name": name,
-        })
+            tools.append(schema)
+            allowed_tools.append({
+                "type": "function",
+                "name": function_name,
+            })
 
-        ui_meta[name] = entry.get("ui", {})
-        handlers[name] = entry["handler"]
+            ui_meta[function_name] = entry.get("ui", {})
+            handlers[function_name] = entry["handler"]
 
+        elif tool_type == "web_search":
+            tools.append(schema)
+            allowed_tools.append({
+                "type": "web_search",
+            })
+
+        elif tool_type == "mcp":
+            tools.append(materialize_mcp_tool(schema, entry["connection"]))
+            allowed_tools.append({
+                "type": "mcp",
+                "server_label": schema["server_label"],
+            })
+
+        else:
+            raise ValueError(
+                f"Unsupported tool type for {registry_name}: {tool_type}"
+            )
+    print(allowed_tools)
     return {
         "tools": tools,
-        "tool_choice": {
-            "type": "allowed_tools",
-            "mode": "auto",
-            "tools": allowed_tools,
-        },
+        "tool_choice": "auto",
+        #"tool_choice": {
+        #    "type": "allowed_tools",
+        #    "mode": "auto",
+        #    "tools": allowed_tools,
+        #},
         "ui_meta": ui_meta,
         "handlers": handlers,
     }
 
 TOOL_REGISTRY = {
+    "web_search": {
+        "schema": {
+            "type": "web_search",
+        },
+    },
+
     "search_memory": {
         "schema": {
             "type": "function",

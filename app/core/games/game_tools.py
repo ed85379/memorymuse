@@ -126,7 +126,12 @@ TOOL_REGISTRY = {
             "name": "roll_dice",
             "description": (
                 "Roll dice before responding when a game or scene has meaningful "
-                "uncertainty. Choose only standard die sizes. Use visibility='shared' "
+                "uncertainty. Only use this tool during an active game or scene "
+                "when an outcome is meaningfully uncertain and dice are part of the "
+                "selected play style. Never use it for ceremonies, ordinary "
+                "conversation, diagnostics, or testing another tool, unless the "
+                "purpose is whimsy. \nChoose only "
+                "standard die sizes. Use visibility='shared' "
                 "when Ed should see the roll details, or visibility='hidden' when "
                 "the roll should be recorded as having happened but its result and "
                 "reason must not be shown in the UI."

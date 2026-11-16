@@ -27,6 +27,8 @@ def register_tools(app):
     register_image_gen_tools(app.state.tool_registry)
     from .reach.web_tools.web_tools import register_tools as register_web_tools
     register_web_tools(app.state.tool_registry)
+    from .reach.mcp_tools.linear_mcp import register_tools as register_linear_tools
+    register_linear_tools(app.state.tool_registry)
 
 
 def register_scheduler_tasks() -> None:
