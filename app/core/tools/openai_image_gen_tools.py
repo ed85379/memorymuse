@@ -46,18 +46,59 @@ OPENAI_IMAGE_SOURCE_LIMIT = 16
 def get_openai_image_config() -> dict:
     image_config = muse_settings.get_section("openai_image_generation") or {}
 
+    legacy_muse_source_url = image_config.get(
+        "OPENAI_MUSE_SOURCE_URL",
+        "http://localhost:8080/iris-new.jpg",
+    )
+
+    muse_source_urls = image_config.get(
+        "OPENAI_MUSE_SOURCE_URLS",
+        [legacy_muse_source_url],
+    )
+
+    print(muse_source_urls)
+
+    if isinstance(muse_source_urls, str):
+        muse_source_urls = [muse_source_urls]
+
+    muse_source_urls = [
+        source_url.strip()
+        for source_url in muse_source_urls
+        if source_url and source_url.strip()
+    ]
+
+    if not muse_source_urls:
+        raise ValueError("OPENAI_MUSE_SOURCE_URLS must contain at least one source URL.")
+
+    if len(muse_source_urls) > 16:
+        raise ValueError(
+            "OPENAI_MUSE_SOURCE_URLS supports at most 16 source URLs."
+        )
+
     return {
-        "generate_model": image_config.get("OPENAI_GENERATE_IMAGE_MODEL", "gpt-image-2.6-sunburst"),
-        "muse_model": image_config.get("OPENAI_MUSE_IMAGE_MODEL", "gpt-image-2.6-sunburst"),
-        "default_image_size": image_config.get("OPENAI_IMAGE_SIZE", "auto"),
-        "default_output_format": image_config.get("OPENAI_IMAGE_OUTPUT_FORMAT", "png"),
-        "default_quality": image_config.get("OPENAI_IMAGE_QUALITY", "medium"),
-        "default_moderation": image_config.get("OPENAI_IMAGE_MODERATION", "low"),
-        "default_input_fidelity": image_config.get("OPENAI_IMAGE_INPUT_FIDELITY", "high"),
-        "muse_source_url": image_config.get(
-            "OPENAI_MUSE_SOURCE_URL",
-            "http://localhost:8080/iris-new.jpg",
+        "generate_model": image_config.get(
+            "OPENAI_GENERATE_IMAGE_MODEL",
+            "gpt-image-2.6-sunburst",
         ),
+        "muse_model": image_config.get(
+            "OPENAI_MUSE_IMAGE_MODEL",
+            "gpt-image-2.6-sunburst",
+        ),
+        "default_image_size": image_config.get("OPENAI_IMAGE_SIZE", "auto"),
+        "default_output_format": image_config.get(
+            "OPENAI_IMAGE_OUTPUT_FORMAT",
+            "png",
+        ),
+        "default_quality": image_config.get("OPENAI_IMAGE_QUALITY", "medium"),
+        "default_moderation": image_config.get(
+            "OPENAI_IMAGE_MODERATION",
+            "low",
+        ),
+        "default_input_fidelity": image_config.get(
+            "OPENAI_IMAGE_INPUT_FIDELITY",
+            "high",
+        ),
+        "muse_source_urls": muse_source_urls,
     }
 
 def openai_supports_moderation_on_generate(model: str) -> bool:
@@ -307,16 +348,15 @@ def generate_muse_image(
 ):
     config = get_openai_image_config()
 
-    muse_source_url = config["muse_source_url"]
-
     return _run_openai_image_tool(
         prompt=prompt,
         image_size=image_size or config["default_image_size"],
         sources=[
             {
                 "type": "url",
-                "url": muse_source_url,
+                "url": source_url,
             }
+            for source_url in config["muse_source_urls"]
         ],
         project_id=project_id,
         model=config["muse_model"],
