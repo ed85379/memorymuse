@@ -128,6 +128,7 @@ class PromptBuilder:
         "laws",
         "profile",
         "principles",
+        "prompt_cache_breakpoint_1"
         "response_actions",
         "locations_list",
         "project_list",
@@ -137,6 +138,7 @@ class PromptBuilder:
         "thread_guidance_section",
         "thread_continuity", # For thread summarization and threads with summarization enabled
         "extended_history_messages",
+        "prompt_cache_breakpoint_2",
         "scene_project_context", # For scene prompt
         "motd",
         "worldnow",
@@ -336,6 +338,8 @@ class PromptBuilder:
             "thread_guidance_section": lambda ctx: self.build_thread_guidance_section(
                 thread_id=ctx["thread_id"]
             ),
+            "prompt_cache_breakpoint_1": lambda ctx: self.build_cache_breakpoint_1(),
+            "prompt_cache_breakpoint_2": lambda ctx: self.build_cache_breakpoint_2(),
         }
 
         current_user_addon_builders = {
@@ -2002,6 +2006,20 @@ class PromptBuilder:
         lines.append("[/Scene Setup]")
         display_block = "\n".join(lines)
         return {"role": "system", "text": display_block}
+
+    def build_cache_breakpoint_1(self):
+        return {
+            "role": "system",
+            "text": "-",
+            "cache_anchor": "breakpoint_1",
+        }
+
+    def build_cache_breakpoint_2(self):
+        return {
+            "role": "system",
+            "text": "-",
+            "cache_anchor": "breakpoint_2",
+        }
 
     def make_whisper_directive(self, allowed_commands: list[str], quiet_hours: bool = False) -> str:
         """

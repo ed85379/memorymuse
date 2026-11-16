@@ -25,6 +25,8 @@ def build_webui_prompt(user_input, **kwargs):
             "semantic_recall_messages",
             "recent_messages",
             "state_system_messages",
+            "prompt_cache_breakpoint_1",
+            "prompt_cache_breakpoint_2",
         ],
         "current_user": {
             "mode": "chat_turn",
@@ -55,6 +57,7 @@ def build_webui_prompt(user_input, **kwargs):
             "generate_image",
             "roll_dice",
             "read_journal_entry",
+            "linear",
         ],
     }
     assembled_prompt_sections = builder.assemble_prompt_sections(user_input, prompt_plan, **ctx)
@@ -182,7 +185,7 @@ def build_discord_prompt(user_input, **kwargs):
         ],
         "commands": [],
         "tools": [
-            "web_search",
+            #"web_search",
         ],
     }
     assembled_prompt_sections = builder.assemble_prompt_sections(user_input, prompt_plan, **ctx)

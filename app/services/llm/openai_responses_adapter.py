@@ -22,10 +22,12 @@ from app.services.openai_client import (
     TOOL_OUTPUT_TYPES,
     build_dev_content,
     build_openai_input_messages,
-    build_payload_for_model,
-    developer_pre_prompt_verbose,
     dump_openai_obj,
     extract_text_from_response_output,
+)
+from app.services.llm.openai_responses_profiles import (
+    OpenAIResponsesProfile,
+    resolve_openai_responses_profile,
 )
 
 
@@ -57,20 +59,30 @@ class OpenAIResponsesAdapter:
         self.client = client
 
     async def start_turn(
-        self,
-        *,
-        dev_prompt: str,
-        messages: list[dict[str, Any]] | None,
-        model: str,
-        prompt_type: str,
-        tools: list[dict[str, Any]] | None,
-        tool_choice: Any,
+            self,
+            *,
+            dev_prompt: str,
+            messages: list[dict[str, Any]] | None,
+            model: str,
+            prompt_type: str,
+            tools: list[dict[str, Any]] | None,
+            tool_choice: Any,
     ) -> ModelTurn:
-        compiled_messages = build_openai_input_messages(messages or [])
+        profile = resolve_openai_responses_profile(model)
+
+        compiled_messages = build_openai_input_messages(
+            messages or [],
+            enable_explicit_cache_breakpoints=(
+                profile.supports_explicit_cache_breakpoints
+            ),
+        )
 
         dev_content = build_dev_content(
             dev_prompt,
             muse_settings.get_section("muse_config").get("MUSE_NAME"),
+            # Cache boundary placement now belongs to the planned prompt sections,
+            # not to this entire developer blob.
+            add_explicit_cache_breakpoint=False,
         )
 
         prompt_cache_key = PROMPT_CACHE_KEYS.get(
@@ -78,18 +90,20 @@ class OpenAIResponsesAdapter:
             PROMPT_CACHE_KEYS["default"],
         )
 
-        bundle = build_payload_for_model(
-            model=model,
-            developer_pre_prompt_verbose=developer_pre_prompt_verbose,
-            dev_content=dev_content,
-            compiled_messages=compiled_messages,
-            prompt_cache_key=prompt_cache_key,
-        )
+        input_items = [
+            {
+                "role": "developer",
+                "content": dev_content,
+            },
+            *compiled_messages,
+        ]
 
         return await self._create_turn(
             model=model,
-            input_items=bundle["input"],
-            base_request_kwargs=bundle["kwargs"],
+            input_items=input_items,
+            base_request_kwargs=profile.build_request_kwargs(
+                prompt_cache_key=prompt_cache_key,
+            ),
             tools=tools,
             tool_choice=tool_choice,
         )
@@ -144,6 +158,32 @@ class OpenAIResponsesAdapter:
             store=True,
             **request_kwargs,
         )
+
+        for item in response.output:
+            item_type = getattr(item, "type", None)
+            print("OpenAI output item:", item_type)
+
+            if item_type == "mcp_list_tools":
+                print(
+                    "MCP tools imported:",
+                    item.server_label,
+                    [
+                        tool.get("name")
+                        if isinstance(tool, dict)
+                        else getattr(tool, "name", None)
+                        for tool in item.tools
+                    ],
+                )
+
+            elif item_type == "mcp_call":
+                print(
+                    "MCP call:",
+                    {
+                        "server_label": getattr(item, "server_label", None),
+                        "name": getattr(item, "name", None),
+                        "error": getattr(item, "error", None),
+                    },
+                )
 
         usage = self._collect_usage(
             response=response,
@@ -270,6 +310,11 @@ class OpenAIResponsesAdapter:
         cached_tokens = getattr(input_details, "cached_tokens", None)
         output_tokens = getattr(response_usage, "output_tokens", None)
         reasoning_tokens = getattr(output_details, "reasoning_tokens", None)
+        cache_write_tokens = getattr(
+            input_details,
+            "cache_write_tokens",
+            None,
+        )
 
         print(
             f"Model: {model},\n"
@@ -277,8 +322,10 @@ class OpenAIResponsesAdapter:
             f"Temp: {request_kwargs.get('temperature')},\n"
             f"Tokens — input: {input_tokens},\n"
             f"cached: {cached_tokens},\n"
-            f"Tokens - output: {output_tokens},\n"
+            f"cache writes: {cache_write_tokens},\n"
+            f"Tokens — output: {output_tokens},\n"
         )
+
 
         if reasoning_tokens is not None:
             print(f"Reasoning tokens: {reasoning_tokens}\n")
@@ -291,6 +338,7 @@ class OpenAIResponsesAdapter:
             action="token_usage",
             input_tokens=input_tokens,
             cached_tokens=cached_tokens,
+            cache_write_tokens=cache_write_tokens,
         )
 
         return usage

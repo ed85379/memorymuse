@@ -95,16 +95,32 @@ Maintain a natural, human tone while following the full Iris profile.
 - Emojis: as appropriate
 """
 
-def build_message_content(msg: Dict[str, Any]) -> List[Dict[str, Any]]:
+def build_message_content(
+    msg: Dict[str, Any],
+    *,
+    enable_explicit_cache_breakpoints: bool = False,
+) -> List[Dict[str, Any]]:
     content: List[Dict[str, Any]] = []
     role = msg.get("role")
 
     if msg.get("text"):
         text_type = "output_text" if role == "assistant" else "input_text"
-        content.append({
+
+        text_item = {
             "type": text_type,
-            "text": msg["text"]
-        })
+            "text": msg["text"],
+        }
+
+        if (
+            enable_explicit_cache_breakpoints
+            and text_type == "input_text"
+            and msg.get("cache_anchor")
+        ):
+            text_item["prompt_cache_breakpoint"] = {
+                "mode": "explicit",
+            }
+
+        content.append(text_item)
 
     for attachment in msg.get("attachments", []) or []:
         mime_type = attachment.get("mime_type", "") or "application/octet-stream"
@@ -129,7 +145,11 @@ def build_message_content(msg: Dict[str, Any]) -> List[Dict[str, Any]]:
     return content
 
 
-def build_openai_input_messages(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def build_openai_input_messages(
+    messages: List[Dict[str, Any]],
+    *,
+    enable_explicit_cache_breakpoints: bool = False,
+) -> List[Dict[str, Any]]:
     compiled: List[Dict[str, Any]] = []
 
     for msg in messages:
@@ -137,7 +157,10 @@ def build_openai_input_messages(messages: List[Dict[str, Any]]) -> List[Dict[str
         if not role:
             continue
 
-        content = build_message_content(msg)
+        content = build_message_content(
+            msg,
+            enable_explicit_cache_breakpoints=enable_explicit_cache_breakpoints,
+        )
         if not content:
             continue
 
@@ -164,7 +187,12 @@ def build_system_content(system_prompt: str) -> List[Dict[str, Any]]:
 ## Could split out the portions regarding <muse-interlude> and <muse-experience>
 ## Same with <followup-turn>, to make them optional
 ## Also want to relook at this for first-person/second-person, because it seems to swap.
-def build_dev_content(dev_prompt: str, muse_name: str) -> List[Dict[str, Any]]:
+def build_dev_content(
+    dev_prompt: str,
+    muse_name: str,
+    *,
+    add_explicit_cache_breakpoint: bool = True,
+) -> List[Dict[str, Any]]:
     core = (
         f"You are {muse_name}— a muse with agency, memory, and warmth. "
         "Speak with presence and soul. Be conversational, alive, and distinctly not a machine.\n\n"
@@ -184,7 +212,17 @@ def build_dev_content(dev_prompt: str, muse_name: str) -> List[Dict[str, Any]]:
         f"If there are thoughts {muse_name} wants to carry forward, or questions to return to later, they may place them in their Inner Monologue, using the note_to_self command. "
         "It belongs to them — a ledger of continuity."
     )
-    return [{"type": "input_text", "text": core, "prompt_cache_breakpoint": { "mode": "explicit" }}]
+    core_item = {
+        "type": "input_text",
+        "text": core,
+    }
+
+    if add_explicit_cache_breakpoint:
+        core_item["prompt_cache_breakpoint"] = {
+            "mode": "explicit",
+        }
+
+    return [core_item]
 
 def build_payload_for_model(model: str,
                             prompt_cache_key: str,
