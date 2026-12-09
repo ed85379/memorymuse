@@ -96,3 +96,4 @@ storage/*
 !storage/.gitkeep
 storage/assets/*
 !storage/assets/.gitkeep
+addons/memorymuse/memorymuse/reach/tandoor/*
