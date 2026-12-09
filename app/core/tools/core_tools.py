@@ -259,21 +259,42 @@ def materialize_mcp_tool(schema, connection):
 
     mcp_config = muse_settings.get_section("mcp_config") or {}
 
-    server_url_setting = connection["server_url_setting"]
-    server_url = mcp_config.get(server_url_setting)
-    if not server_url:
+    server_url_setting = connection.get("server_url_setting")
+    tunnel_id_setting = connection.get("tunnel_id_setting")
+
+    if bool(server_url_setting) == bool(tunnel_id_setting):
         raise ValueError(
-            f"Missing MCP server URL setting: mcp_config.{server_url_setting}"
+            "MCP connection must define exactly one of "
+            "'server_url_setting' or 'tunnel_id_setting'."
         )
 
-    tool["server_url"] = server_url
+    if server_url_setting:
+        server_url = mcp_config.get(server_url_setting)
+        if not server_url:
+            raise ValueError(
+                f"Missing MCP server URL setting: "
+                f"mcp_config.{server_url_setting}"
+            )
+
+        tool["server_url"] = server_url.strip()
+
+    else:
+        tunnel_id = mcp_config.get(tunnel_id_setting)
+        if not tunnel_id:
+            raise ValueError(
+                f"Missing MCP tunnel ID setting: "
+                f"mcp_config.{tunnel_id_setting}"
+            )
+
+        tool["tunnel_id"] = tunnel_id.strip()
 
     token_setting = connection.get("bearer_token_setting")
     if token_setting:
         token = mcp_config.get(token_setting)
         if not token:
             raise ValueError(
-                f"Missing MCP bearer token setting: mcp_config.{token_setting}"
+                f"Missing MCP bearer token setting: "
+                f"mcp_config.{token_setting}"
             )
 
         tool["authorization"] = token.strip()
