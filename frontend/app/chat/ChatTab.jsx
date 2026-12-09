@@ -917,7 +917,7 @@ useEffect(() => {
         )}
 
       </div>
-        {!atBottom && (
+      {!atBottom && (
         <button
           type="button"
           onClick={() => {

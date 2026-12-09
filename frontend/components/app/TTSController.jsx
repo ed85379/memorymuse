@@ -7,6 +7,7 @@ export default function TTSController({
     msg,
     effectiveRole,
     connecting,
+    presentation = "desktop",
   }) {
 
   const { adminConfig, adminLoading } = useFeatures();
@@ -28,13 +29,20 @@ export default function TTSController({
   const isThisPlaying =
     isTTSPlaying && speakingMessageId === msg.message_id;
 
+  const isMobilePresentation =
+    presentation === "mobile";
+
   return (
     <>
     {enableTTS && (
     <div
       className={`
         absolute bottom-2 left-3 flex items-center gap-2 z-30
-        ${isThisPlaying ? "" : "hidden group-hover:flex"}
+        ${
+          isThisPlaying || isMobilePresentation
+            ? ""
+            : "hidden group-hover:flex"
+        }
       `}
     >
       {effectiveRole === "muse" && (

@@ -467,6 +467,7 @@ const MessageItem = React.memo(
     const {
 
       audioControls,
+      presentation = "desktop",
       msg,
       setMessages,
       setThreadMessages,
@@ -485,6 +486,8 @@ const MessageItem = React.memo(
       museName,
       mode,
       connecting,
+      showTtsControls = true,
+      showMessageActions = true,
 
 
 
@@ -518,7 +521,7 @@ const MessageItem = React.memo(
   if (effectiveRole === "user") {
     displayName = "You";
     bubbleClass = "bg-neutral-800 text-purple-100 self-end text-left";
-  } else if (effectiveRole === "muse" || effectiveRole === "iris") {
+  } else if (effectiveRole === "muse" || effectiveRole === "assistant") {
     displayName = museName;
     bubbleClass = "bg-purple-950 text-white self-start text-left";
   } else if (effectiveRole === "other" || effectiveRole === "friend") {
@@ -545,7 +548,7 @@ const MessageItem = React.memo(
         t !== "deleted" &&
         t !== "remembered"
     ) || [];
-  const bubbleWidth = "max-w-[80%]";
+  const bubbleWidth = "max-w-full sm:max-w-[80%]";
 
   const handleClick = (e) => {
     if (!multiSelectEnabled) return;
@@ -616,9 +619,28 @@ const MessageItem = React.memo(
           {/* NEW: markdown renderer instead of dangerouslySetInnerHTML */}
           <div className="max-w-none text-sm leading-snug pt-4 pb-6">
             {showRaw ? (
-              <pre className="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-black/30 p-3 font-mono text-xs leading-relaxed text-purple-100">
-                {rawText}
-              </pre>
+              <div className="mt-2 overflow-hidden rounded bg-black/30">
+                <div className="flex justify-end bg-neutral-900/80 px-2 py-1 text-[0.65rem] text-neutral-400">
+                  <button
+                    type="button"
+                    className="rounded bg-neutral-800 px-1.5 py-0.5 text-neutral-200 hover:bg-neutral-700"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+
+                      try {
+                        await navigator.clipboard.writeText(rawText);
+                      } catch (err) {
+                        console.error("Failed to copy raw text:", err);
+                      }
+                    }}
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-words p-3 font-mono text-xs leading-relaxed text-purple-100">
+                  {rawText}
+                </pre>
+              </div>
             ) : (
               blocks.map((block, idx) => {
               if (block.type === "markdown") {
@@ -830,37 +852,43 @@ const MessageItem = React.memo(
             )}
           </div>
 
-          <TTSController
-            msg={msg}
-            audioControls={audioControls}
-            effectiveRole={effectiveRole}
-            connecting={connecting}
-          />
-          <MessageActions
-            msg={msg}
-            setMessages={setMessages}
-            setThreadMessages={setThreadMessages}
-            setAltMessages={setAltMessages}
-            projects={projects}
-            projectsLoading={projectsLoading}
-            tagDialogOpen={tagDialogOpen}
-            setTagDialogOpen={setTagDialogOpen}
-            projectDialogOpen={projectDialogOpen}
-            setProjectDialogOpen={setProjectDialogOpen}
-            mode={mode}
-            onReturnToThisMoment={onReturnToThisMoment}
-            multiSelectEnabled={multiSelectEnabled}
-            isSelected={isSelected}
-            onToggleSelect={onToggleSelect}
-            threads={threads}
-            setShowSingleThreadPanel={setShowSingleThreadPanel}
-            setThreadPanelOpen={setThreadPanelOpen}
-            showSingleThreadPanel={showSingleThreadPanel}
-            handleCreateThread={handleCreateThread}
-            handleJoinThread={handleJoinThread}
-            handleLeaveThread={handleLeaveThread}
-            clearSelectionAndExit={clearSelectionAndExit}
-          />
+          {showTtsControls && (
+            <TTSController
+              msg={msg}
+              audioControls={audioControls}
+              effectiveRole={effectiveRole}
+              connecting={connecting}
+              presentation={presentation}
+            />
+          )}
+
+          {showMessageActions && (
+            <MessageActions
+              msg={msg}
+              setMessages={setMessages}
+              setThreadMessages={setThreadMessages}
+              setAltMessages={setAltMessages}
+              projects={projects}
+              projectsLoading={projectsLoading}
+              tagDialogOpen={tagDialogOpen}
+              setTagDialogOpen={setTagDialogOpen}
+              projectDialogOpen={projectDialogOpen}
+              setProjectDialogOpen={setProjectDialogOpen}
+              mode={mode}
+              onReturnToThisMoment={onReturnToThisMoment}
+              multiSelectEnabled={multiSelectEnabled}
+              isSelected={isSelected}
+              onToggleSelect={onToggleSelect}
+              threads={threads}
+              setShowSingleThreadPanel={setShowSingleThreadPanel}
+              setThreadPanelOpen={setThreadPanelOpen}
+              showSingleThreadPanel={showSingleThreadPanel}
+              handleCreateThread={handleCreateThread}
+              handleJoinThread={handleJoinThread}
+              handleLeaveThread={handleLeaveThread}
+              clearSelectionAndExit={clearSelectionAndExit}
+            />
+          )}
         </div>
 
         <div className="flex flex-wrap gap-1 mt-1 ml-2">

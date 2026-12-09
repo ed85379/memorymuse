@@ -97,6 +97,10 @@ export default function MainTabBar() {
     userConfig?.muse_name ||
     "Muse";
 
+  if (pathname.startsWith("/mobile")) {
+    return null;
+  }
+
   if (
     userLoading ||
     adminLoading ||
