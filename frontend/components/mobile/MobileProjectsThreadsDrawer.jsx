@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Split,
   X,
+  SlidersHorizontal,
 } from "lucide-react";
 
 function getProjectId(project) {
@@ -38,6 +39,7 @@ export default function MobileProjectsThreadsDrawer({
   activeProject,
   onSelectProject,
   onClearProject,
+  onManageProject,
 
   threads,
   threadsLoading,
@@ -175,6 +177,15 @@ export default function MobileProjectsThreadsDrawer({
               </p>
             )}
           </div>
+          
+          <button
+            type="button"
+            onClick={onManageProject}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-700 px-3 py-2.5 text-sm text-neutral-300 transition hover:border-purple-500 hover:bg-purple-500/10 hover:text-purple-100"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-purple-300" />
+            Project controls…
+          </button>
 
           <div className="border-t border-neutral-800 pt-4">
             <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-purple-300">

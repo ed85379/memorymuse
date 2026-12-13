@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { LoaderCircle } from "lucide-react";
 
 import { useConfig } from "@/hooks/ConfigContext";
@@ -14,6 +20,8 @@ import MobileThreadManager from "@/components/mobile/MobileThreadManager";
 import MobileThreadSetup from "@/components/mobile/MobileThreadSetup";
 import MobileSceneSetup from "@/components/mobile/MobileSceneSetup";
 import { createThread } from "@/utils/threadActions";
+import MobileProjectControlPanel from "@/components/mobile/MobileProjectControlPanel";
+import { updateUiStateForProject } from "@/utils/statesFunctions";
 import MessageItem from "@/components/app/MessageItem";
 
 const NOOP = () => {};
@@ -62,26 +70,39 @@ export default function MobileChatPage() {
     ready: !uiStatesLoading,
   });
 
-  const projectSettings = selectedProjectId
-    ? uiStates?.projects?.per_project?.[selectedProjectId] ?? {}
-    : {};
+  const [focus, setFocus] = useState(0.5);
+  const [autoAssign, setAutoAssign] = useState(true);
 
-  const defaultProjectSettings =
-    uiStates?.projects?.default_project_settings ?? {};
+  useEffect(() => {
+    if (uiStatesLoading) {
+      return;
+    }
 
-  const autoAssign =
-    typeof projectSettings.auto_assign === "boolean"
-      ? projectSettings.auto_assign
-      : typeof defaultProjectSettings.auto_assign === "boolean"
-      ? defaultProjectSettings.auto_assign
-      : true;
+    const projectSettings = selectedProjectId
+      ? uiStates?.projects?.per_project?.[
+          selectedProjectId
+        ] ?? {}
+      : {};
 
-  const blendRatio =
-    typeof projectSettings.blend_ratio === "number"
-      ? projectSettings.blend_ratio
-      : typeof defaultProjectSettings.blend_ratio === "number"
-      ? defaultProjectSettings.blend_ratio
-      : 0.5;
+    const defaultProjectSettings =
+      uiStates?.projects?.default_project_settings ?? {};
+
+    setFocus(
+      typeof projectSettings.blend_ratio === "number"
+        ? projectSettings.blend_ratio
+        : typeof defaultProjectSettings.blend_ratio === "number"
+        ? defaultProjectSettings.blend_ratio
+        : 0.5
+    );
+
+    setAutoAssign(
+      typeof projectSettings.auto_assign === "boolean"
+        ? projectSettings.auto_assign
+        : typeof defaultProjectSettings.auto_assign === "boolean"
+        ? defaultProjectSettings.auto_assign
+        : true
+    );
+  }, [selectedProjectId, uiStates, uiStatesLoading]);
 
   const museName =
     museProfile?.name?.[0]?.content ??
@@ -102,13 +123,101 @@ export default function MobileChatPage() {
     projectId: selectedProjectId,
     threadId: activeThreadId,
     autoAssign,
-    blendRatio,
+    blendRatio: focus,
   });
+
+  const [assets, setAssets] = useState([]);
+  const [assetsLoading, setAssetsLoading] = useState(true);
+
+  const [injectedAssets, setInjectedAssets] = useState([]);
+  const [ephemeralFiles, setEphemeralFiles] = useState([]);
+
+  const fetchAssets = useCallback(async () => {
+    setAssetsLoading(true);
+
+    try {
+      const response = await fetch(
+        "/api/assets/?lifecycle_status=available&injection_only=true"
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Failed to load assets: HTTP ${response.status}`
+        );
+      }
+
+      const data = await response.json();
+
+      setAssets(
+        data.assets || data.items || data.results || []
+      );
+    } catch (error) {
+      console.error("Failed to load mobile assets:", error);
+      setAssets([]);
+    } finally {
+      setAssetsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAssets();
+  }, [fetchAssets]);
+
+  const assetsByProjectId = useMemo(() => {
+    const map = {};
+
+    for (const asset of assets) {
+      const assetId = asset.asset_id || asset._id;
+
+      for (const projectId of asset.project_ids || []) {
+        if (!map[projectId]) {
+          map[projectId] = [];
+        }
+
+        map[projectId].push({
+          id: assetId,
+          name:
+            asset.display_name ||
+            asset.filename ||
+            asset.name ||
+            asset.original_filename ||
+            assetId,
+          size:
+            asset.size_bytes ||
+            asset.size ||
+            asset.storage?.size,
+          asset,
+        });
+      }
+    }
+
+    return map;
+  }, [assets]);
+
+  const assetsById = useMemo(() => {
+    return Object.fromEntries(
+      assets
+        .map((asset) => {
+          const assetId = asset.asset_id || asset._id;
+
+          return assetId ? [assetId, asset] : null;
+        })
+        .filter(Boolean)
+    );
+  }, [assets]);
+
+  // Match desktop behavior: changing projects clears the
+  // current temporary/pinned-injection selection.
+  useEffect(() => {
+    setInjectedAssets([]);
+  }, [selectedProjectId]);
 
   const [atBottom, setAtBottom] = useState(true);
   const [contextDrawerOpen, setContextDrawerOpen] =
     useState(false);
   const [threadManagerOpen, setThreadManagerOpen] =
+    useState(false);
+  const [projectControlOpen, setProjectControlOpen] =
     useState(false);
   const [threadSetupOpen, setThreadSetupOpen] =
     useState(false);
@@ -214,6 +323,111 @@ export default function MobileChatPage() {
     return Boolean(threadId);
   }
 
+  const handleFocusChange = useCallback(
+    (nextFocus) => {
+      setFocus(nextFocus);
+
+      void updateUiStateForProject(
+        selectedProjectId,
+        { blend_ratio: nextFocus }
+      );
+    },
+    [selectedProjectId]
+  );
+
+  const handleAutoAssignChange = useCallback(() => {
+    setAutoAssign((previous) => {
+      const next = !previous;
+
+      void updateUiStateForProject(
+        selectedProjectId,
+        { auto_assign: next }
+      );
+
+      return next;
+    });
+  }, [selectedProjectId]);
+
+  const handleAssetInjectToggle = useCallback(
+    (assetId, name) => {
+      setInjectedAssets((previous) => {
+        const exists = previous.some(
+          (asset) => asset.id === assetId
+        );
+
+        if (exists) {
+          return previous.filter(
+            (asset) => asset.id !== assetId
+          );
+        }
+
+        return [
+          ...previous,
+          {
+            id: assetId,
+            name,
+            pinned: false,
+          },
+        ];
+      });
+    },
+    []
+  );
+
+  const handleAssetPinToggle = useCallback((assetId) => {
+    setInjectedAssets((previous) =>
+      previous.map((asset) =>
+        asset.id === assetId
+          ? {
+              ...asset,
+              pinned: !asset.pinned,
+            }
+          : asset
+      )
+    );
+  }, []);
+
+  const handleEphemeralAttach = useCallback((file) => {
+    if (!file) {
+      return;
+    }
+
+    setEphemeralFiles((previous) => [
+      ...previous,
+      {
+        id: crypto.randomUUID(),
+        file,
+        name: file.name,
+        type: file.type,
+        size: file.size,
+      },
+    ]);
+  }, []);
+
+  const handleMobileSubmit = useCallback(
+    (message) => {
+      return submit(message, {
+        injectedAssets,
+        ephemeralFiles,
+        assetsById,
+
+        onTurnSent: () => {
+          setInjectedAssets((previous) =>
+            previous.filter((asset) => asset.pinned)
+          );
+
+          setEphemeralFiles([]);
+        },
+      });
+    },
+    [
+      assetsById,
+      ephemeralFiles,
+      injectedAssets,
+      submit,
+    ]
+  );
+
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
       <MobileProjectsThreadsDrawer
@@ -239,6 +453,10 @@ export default function MobileChatPage() {
         onManageThreads={() => {
           setContextDrawerOpen(false);
           setThreadManagerOpen(true);
+        }}
+        onManageProject={() => {
+          setContextDrawerOpen(false);
+          setProjectControlOpen(true);
         }}
       />
       <section
@@ -327,10 +545,46 @@ export default function MobileChatPage() {
         onClose={closeSceneSetup}
       />
 
+      <MobileProjectControlPanel
+        open={projectControlOpen}
+        onClose={() => {
+          setProjectControlOpen(false);
+        }}
+        projects={projects}
+        selectedProjectId={selectedProjectId}
+        activeProject={activeProject}
+        onSelectProject={selectProject}
+        focus={focus}
+        onFocusChange={handleFocusChange}
+        autoAssign={autoAssign}
+        onAutoAssignChange={handleAutoAssignChange}
+        assetsByProjectId={assetsByProjectId}
+        assetsLoading={assetsLoading}
+        onRefreshAssets={fetchAssets}
+        injectedAssets={injectedAssets}
+        onToggleAssetInjection={handleAssetInjectToggle}
+        onToggleAssetPin={handleAssetPinToggle}
+      />
+
       <MobileComposer
         museName={museName}
-        onSubmit={submit}
+        onSubmit={handleMobileSubmit}
         disabled={thinking}
+        ephemeralFiles={ephemeralFiles}
+        injectedAssets={injectedAssets}
+        assetsById={assetsById}
+        onAttachFile={handleEphemeralAttach}
+        onRemoveEphemeral={(fileId) => {
+          setEphemeralFiles((previous) =>
+            previous.filter((file) => file.id !== fileId)
+          );
+        }}
+        onRemoveInjectedAsset={(assetId) => {
+          setInjectedAssets((previous) =>
+            previous.filter((asset) => asset.id !== assetId)
+          );
+        }}
+        onToggleInjectedAssetPin={handleAssetPinToggle}
       />
     </main>
   );

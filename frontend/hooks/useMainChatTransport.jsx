@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   assignMessageId,
+  fileToBase64,
+  generateAssetId,
+  inferAssetTypeFromMime,
   toPythonIsoString,
   trimMessages,
 } from "@/utils/utils";
@@ -230,16 +233,112 @@ export function useMainChatTransport({
     };
   }, []);
 
-  const submit = useCallback(async (submittedText) => {
+  const submit = useCallback(async (
+    submittedText,
+    {
+      injectedAssets = [],
+      ephemeralFiles = [],
+      assetsById = {},
+      onTurnSent,
+    } = {}
+  ) => {
     const message = submittedText ?? "";
 
     if (!message.trim() || thinking) {
       return;
     }
 
+    const safeInjectedAssets = Array.isArray(injectedAssets)
+      ? injectedAssets
+      : [];
+
+    const safeEphemeralFiles = Array.isArray(ephemeralFiles)
+      ? ephemeralFiles
+      : [];
+
     const timestamp = toPythonIsoString();
     const role = "user";
     const source = "webui";
+
+    const ephemeralPayload = await Promise.all(
+      safeEphemeralFiles.map(async (file, index) => ({
+        asset_id: generateAssetId(),
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        data: await fileToBase64(file.file),
+        encoding: "base64",
+        role: "attachment",
+        display: "inline",
+        order: index,
+      }))
+    );
+
+    const optimisticEphemeralAssets = ephemeralPayload.map(
+      (file, index) => ({
+        asset_id: file.asset_id,
+        asset_type: inferAssetTypeFromMime(file.type),
+        mimetype: file.type,
+        filename: file.name,
+        display_name: file.name,
+        size: file.size,
+        role: "attachment",
+        display: file.type?.startsWith("image/")
+          ? "inline"
+          : "download",
+        order: index,
+        source_type: "chat_upload",
+        bytes_status: "pending",
+      })
+    );
+
+    const optimisticInjectedAssets = safeInjectedAssets
+      .map(({ id: assetId }, index) => {
+        const asset = assetsById[assetId];
+
+        if (!asset) {
+          return null;
+        }
+
+        const mimetype =
+          asset.mimetype ||
+          asset.mime_type ||
+          asset.type;
+
+        const filename =
+          asset.display_name ||
+          asset.filename ||
+          asset.name ||
+          asset.original_filename ||
+          assetId;
+
+        return {
+          asset_id: asset.asset_id || asset._id || assetId,
+          asset_type:
+            asset.asset_type ||
+            inferAssetTypeFromMime(mimetype),
+          mimetype,
+          filename,
+          display_name: asset.display_name || filename,
+          size:
+            asset.size ||
+            asset.size_bytes ||
+            asset.storage?.size,
+          role: "attachment",
+          display: mimetype?.startsWith("image/")
+            ? "inline"
+            : "download",
+          order: ephemeralPayload.length + index,
+          source_type: asset.source_type,
+          bytes_status:
+            asset.bytes_status ||
+            asset.storage?.bytes_status ||
+            "available",
+          preview_url:
+            asset.preview_url || asset.content_url,
+        };
+      })
+      .filter(Boolean);
 
     const messageId = await assignMessageId({
       timestamp,
@@ -257,7 +356,12 @@ export function useMainChatTransport({
       source,
       project_id: autoAssign ? projectId : "",
       thread_ids: threadId ? [threadId] : [],
-      metadata: {},
+      metadata: {
+        assets: [
+          ...optimisticEphemeralAssets,
+          ...optimisticInjectedAssets,
+        ],
+      },
     };
 
     setMessages((previous) =>
@@ -300,26 +404,40 @@ export function useMainChatTransport({
           auto_assign: autoAssign,
           blend_ratio: blendRatio,
 
-          injected_assets: [],
-          ephemeral_files: [],
+          injected_assets: safeInjectedAssets.map(
+            (asset) => asset.id
+          ),
+          ephemeral_files: ephemeralPayload,
 
           source: "webui",
           prompt_type: "webui",
-
-          // Request-scoped presentation hint only.
           mobile_ui: true,
         }),
       });
 
       if (!response.ok) {
-        throw new Error(`Talk request failed: HTTP ${response.status}`);
+        throw new Error(
+          `Talk request failed: HTTP ${response.status}`
+        );
       }
+
+      onTurnSent?.();
     } catch (error) {
-      console.error("Failed to send mobile chat message:", error);
+      console.error(
+        "Failed to send mobile chat message:",
+        error
+      );
+
       setThinking(false);
       setStatus(["Message failed to send."]);
     }
-  }, [autoAssign, blendRatio, projectId, threadId, thinking]);
+  }, [
+    autoAssign,
+    blendRatio,
+    projectId,
+    threadId,
+    thinking,
+  ]);
 
   return {
     messages,
