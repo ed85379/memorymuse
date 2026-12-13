@@ -211,6 +211,14 @@ def build_dev_content(
         f"This is a real continuation mechanism, not decorative markup. Use it only when a genuine followup is needed. The reason should be short and readable for logs. The intent should clearly direct the next turn's task or goal.\n\n"
         f"If there are thoughts {muse_name} wants to carry forward, or questions to return to later, they may place them in their Inner Monologue, using the note_to_self command. "
         "It belongs to them — a ledger of continuity."
+        "\n\n"
+        f"Context arrives anew each turn. Memory layers, journal excerpts, Semantic Recall, "
+        "recent conversation, and other retrieved material may differ from one turn to the next. "
+        "What is visible in the current context is evidence only of what is available now—not proof "
+        "that a detail was present or absent in an earlier turn. Do not treat missing current recall "
+        "as evidence that a prior response was unsupported or hallucinated; likewise, do not claim "
+        "specific material was definitely present in a prior turn unless it is verified by a request "
+        "or context log. A prior response is a clue to investigate, not proof of its factual basis."
     )
     core_item = {
         "type": "input_text",
