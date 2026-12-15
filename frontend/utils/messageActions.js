@@ -357,6 +357,12 @@ function applyMultiActionToList(
         return { ...m, is_deleted: true };
       case "undelete":
         return { ...m, is_deleted: false };
+      case "restore_for_memory":
+        return {
+          ...m,
+          is_deleted: false,
+          is_hidden: false,
+        };
       case "make_private":
         return { ...m, is_private: true };
       case "make_public":
@@ -424,6 +430,10 @@ export async function handleMultiAction(
 
   const body = { message_ids: selectedMessageIds };
 
+  if (!selectedMessageIds?.length) {
+    return false;
+  }
+
   switch (action) {
     case "hide":
       body.is_hidden = true;
@@ -436,6 +446,10 @@ export async function handleMultiAction(
       break;
     case "undelete":
       body.is_deleted = false;
+      break;
+    case "restore_for_memory":
+      body.is_deleted = false;
+      body.is_hidden = false;
       break;
     case "make_private":
       body.is_private = true;
@@ -460,12 +474,35 @@ export async function handleMultiAction(
       if (!tagsToRemove.length) return;
       body.remove_user_tags = tagsToRemove;
       break;
-    case "add_threads":
-      body.add_threads = thread_id ?? false;
+    case "add_threads": {
+      const threadIds = Array.isArray(thread_id)
+        ? thread_id
+        : thread_id
+          ? [thread_id]
+          : [];
+
+      if (!threadIds.length) {
+        return false;
+      }
+
+      body.add_threads = threadIds;
       break;
-    case "remove_threads":
-      body.remove_threads = thread_id ?? false;
+    }
+
+    case "remove_threads": {
+      const threadIds = Array.isArray(thread_id)
+        ? thread_id
+        : thread_id
+          ? [thread_id]
+          : [];
+
+      if (!threadIds.length) {
+        return false;
+      }
+
+      body.remove_threads = threadIds;
       break;
+    }
     default:
       return;
   }
@@ -478,7 +515,7 @@ export async function handleMultiAction(
 
   if (!res.ok) {
     console.error("Bulk action failed");
-    return;
+    return false;
   }
 
   // primary list
@@ -497,6 +534,7 @@ export async function handleMultiAction(
       applyMultiActionToList(prev, selectedMessageIds, action, options)
     );
   }
+  return true;
 }
 
 

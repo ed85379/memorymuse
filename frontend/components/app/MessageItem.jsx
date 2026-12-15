@@ -6,7 +6,15 @@ import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
 import MessageActions from "./MessageActions";
 import TTSController from "./TTSController";
-import { BookMarked, Dices, EyeOff, MessageCircleHeart, MessageCircleOff } from "lucide-react";
+import {
+  BookMarked,
+  Check,
+  Dices,
+  EyeOff,
+  GripVertical,
+  MessageCircleHeart,
+  MessageCircleOff,
+} from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 const formatTimestamp = (utcString) => {
@@ -495,6 +503,7 @@ const MessageItem = React.memo(
       multiSelectEnabled,
       isSelected,
       onToggleSelect,
+      onLongPress,
 
       setShowSingleThreadPanel,
       setThreadPanelOpen,
@@ -506,6 +515,18 @@ const MessageItem = React.memo(
     } = props;
 
   const [showRaw, setShowRaw] = React.useState(false);
+
+  const longPressTimerRef = React.useRef(null);
+  const longPressStartRef = React.useRef(null);
+  const suppressNextClickRef = React.useRef(false);
+
+  React.useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!msg) return <div>[No message]</div>;
 
@@ -550,10 +571,99 @@ const MessageItem = React.memo(
     ) || [];
   const bubbleWidth = "max-w-full sm:max-w-[80%]";
 
-  const handleClick = (e) => {
-    if (!multiSelectEnabled) return;
-    if (e.target?.closest?.("button, a, summary")) return;
-    onToggleSelect && onToggleSelect(msg.message_id);
+  const isInteractiveTarget = (target) =>
+    Boolean(
+      target?.closest?.(
+        "button, a, summary, input, textarea, select, label"
+      )
+    );
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+
+    longPressStartRef.current = null;
+  };
+
+  const armLongPress = (event) => {
+    if (
+      presentation !== "mobile" ||
+      multiSelectEnabled ||
+      !onLongPress
+    ) {
+      return;
+    }
+
+    if (
+      event.pointerType === "mouse" &&
+      event.button !== 0
+    ) {
+      return;
+    }
+
+    longPressStartRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+    };
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressStartRef.current = null;
+      suppressNextClickRef.current = true;
+
+      onLongPress(msg.message_id);
+    }, 525);
+  };
+
+  const handlePointerDown = (event) => {
+    if (isInteractiveTarget(event.target)) {
+      return;
+    }
+
+    armLongPress(event);
+  };
+
+  const handleSelectionGripPointerDown = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    armLongPress(event);
+  };
+
+  const handlePointerMove = (event) => {
+    const start = longPressStartRef.current;
+
+    if (!start) {
+      return;
+    }
+
+    const movedX = Math.abs(event.clientX - start.x);
+    const movedY = Math.abs(event.clientY - start.y);
+
+    // A scroll gesture is not a long press.
+    if (movedX > 12 || movedY > 12) {
+      clearLongPress();
+    }
+  };
+
+  const handleClick = (event) => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
+    if (!multiSelectEnabled) {
+      return;
+    }
+
+    if (isInteractiveTarget(event.target)) {
+      return;
+    }
+
+    onToggleSelect?.(msg.message_id);
   };
 
   const headingBase = "font-semibold text-purple-100";
@@ -613,9 +723,67 @@ const MessageItem = React.memo(
                 ? "ring-2 ring-purple-500 ring-offset-2 ring-offset-neutral-900"
                 : ""
             }
+            ${
+              presentation === "mobile"
+                ? "pl-10"
+                : ""
+            }
+            ${
+              presentation === "mobile" && multiSelectEnabled
+                ? "cursor-pointer"
+                : ""
+            }
           `}
           onClick={handleClick}
         >
+          {presentation === "mobile" &&
+            !multiSelectEnabled &&
+            onLongPress && (
+              <button
+                type="button"
+                onPointerDown={handleSelectionGripPointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={clearLongPress}
+                onPointerCancel={clearLongPress}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                }}
+                onClick={(event) => {
+                  // This control is hold-only. Do not let its
+                  // post-hold click bubble into the bubble handler.
+                  event.preventDefault();
+                  event.stopPropagation();
+                  suppressNextClickRef.current = false;
+                }}
+                className="absolute left-2 top-2 z-10 flex h-7 w-6 touch-none select-none items-center justify-center rounded text-neutral-500 transition hover:bg-neutral-800 hover:text-purple-300 active:bg-purple-950 active:text-purple-200"
+                aria-label="Hold to select this message"
+                title="Hold to select message"
+              >
+                <GripVertical className="h-4 w-4" />
+              </button>
+            )}
+          {presentation === "mobile" && multiSelectEnabled && (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleSelect?.(msg.message_id);
+              }}
+              className={`absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border transition ${
+                isSelected
+                  ? "border-purple-200 bg-purple-600 text-white"
+                  : "border-purple-500 bg-neutral-900 text-transparent hover:bg-neutral-800"
+              }`}
+              aria-pressed={isSelected}
+              aria-label={
+                isSelected
+                  ? "Deselect message"
+                  : "Select message"
+              }
+            >
+              <Check className="h-3.5 w-3.5" />
+            </button>
+          )}
           {/* NEW: markdown renderer instead of dangerouslySetInnerHTML */}
           <div className="max-w-none text-sm leading-snug pt-4 pb-6">
             {showRaw ? (

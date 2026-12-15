@@ -177,7 +177,7 @@ export default function MobileProjectsThreadsDrawer({
               </p>
             )}
           </div>
-          
+
           <button
             type="button"
             onClick={onManageProject}

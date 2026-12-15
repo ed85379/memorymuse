@@ -15,11 +15,14 @@ import { useProjects } from "@/hooks/useProjects";
 import { useThreads } from "@/hooks/useThreads";
 import { useAudioControls } from "@/hooks/useAudioControls";
 import MobileComposer from "@/components/mobile/MobileComposer";
+import MobileBulkActionBar from "@/components/mobile/MobileBulkActionBar";
+import MobileBulkActionDrawer from "@/components/mobile/MobileBulkActionDrawer";
 import MobileProjectsThreadsDrawer from "@/components/mobile/MobileProjectsThreadsDrawer";
 import MobileThreadManager from "@/components/mobile/MobileThreadManager";
 import MobileThreadSetup from "@/components/mobile/MobileThreadSetup";
 import MobileSceneSetup from "@/components/mobile/MobileSceneSetup";
 import { createThread } from "@/utils/threadActions";
+import { handleMultiAction } from "@/utils/messageActions";
 import MobileProjectControlPanel from "@/components/mobile/MobileProjectControlPanel";
 import { updateUiStateForProject } from "@/utils/statesFunctions";
 import MessageItem from "@/components/app/MessageItem";
@@ -224,6 +227,21 @@ export default function MobileChatPage() {
   const [sceneSetupOpen, setSceneSetupOpen] =
     useState(false);
 
+  const [mobileSelectionMode, setMobileSelectionMode] =
+    useState(false);
+
+  const [selectedMessageIds, setSelectedMessageIds] =
+    useState([]);
+
+  const [bulkActionsOpen, setBulkActionsOpen] =
+    useState(false);
+
+  const [bulkActionPending, setBulkActionPending] =
+    useState(false);
+
+  const [bulkActionError, setBulkActionError] =
+    useState("");
+
   const [managedThreadId, setManagedThreadId] =
     useState("");
 
@@ -232,6 +250,184 @@ export default function MobileChatPage() {
   const visibleMessages = activeThreadId
     ? threadMessages
     : messages;
+
+  const selectedCount = selectedMessageIds.length;
+
+  const selectedMessages = useMemo(
+    () =>
+      visibleMessages.filter((message) =>
+        selectedMessageIds.includes(message.message_id)
+      ),
+    [selectedMessageIds, visibleMessages]
+  );
+
+  const enterMobileSelectionMode = useCallback(
+    (messageId) => {
+      if (!messageId) {
+        return;
+      }
+
+      setMobileSelectionMode(true);
+      setSelectedMessageIds([messageId]);
+      setBulkActionsOpen(false);
+    },
+    []
+  );
+
+  const toggleMobileSelectedMessage = useCallback(
+    (messageId) => {
+      if (!messageId) {
+        return;
+      }
+
+      setSelectedMessageIds((previous) => {
+        if (previous.includes(messageId)) {
+          return previous.filter((id) => id !== messageId);
+        }
+
+        return [...previous, messageId];
+      });
+    },
+    []
+  );
+
+  const cancelMobileSelectionMode = useCallback(() => {
+    setMobileSelectionMode(false);
+    setSelectedMessageIds([]);
+    setBulkActionsOpen(false);
+  }, []);
+
+  const handleMobileBulkAction = useCallback(
+    async (action, options = {}) => {
+      if (!selectedMessageIds.length) {
+        return false;
+      }
+
+      setBulkActionPending(true);
+      setBulkActionError("");
+
+      try {
+        const applied = await handleMultiAction(
+          setMessages,
+          setThreadMessages,
+          NOOP,
+          selectedMessageIds,
+          action,
+          options
+        );
+
+        if (!applied) {
+          throw new Error(
+            "The selected messages could not be updated."
+          );
+        }
+
+        return true;
+      } catch (error) {
+        console.error(
+          "Mobile bulk message action failed:",
+          error
+        );
+
+        setBulkActionError(
+          error.message ||
+            "The selected messages could not be updated."
+        );
+
+        return false;
+      } finally {
+        setBulkActionPending(false);
+      }
+    },
+    [
+      selectedMessageIds,
+      setMessages,
+      setThreadMessages,
+    ]
+  );
+
+  const handleMobileCreateThreadAndAssign = useCallback(
+    async (title) => {
+      if (!selectedMessageIds.length) {
+        return false;
+      }
+
+      setBulkActionPending(true);
+      setBulkActionError("");
+
+      try {
+        // This deliberately creates the room without navigating
+        // away from the current mobile conversation.
+        const threadId = await createThread({
+          setOpenThreadId: NOOP,
+          setActiveTab: NOOP,
+          updateThreadsState: NOOP,
+          fetchThreads,
+          title,
+          setThreads,
+        });
+
+        if (!threadId) {
+          throw new Error("The thread could not be created.");
+        }
+
+        const assigned = await handleMultiAction(
+          setMessages,
+          setThreadMessages,
+          NOOP,
+          selectedMessageIds,
+          "add_threads",
+          {
+            thread_id: threadId,
+          }
+        );
+
+        if (!assigned) {
+          throw new Error(
+            "The new thread was created, but the selected messages could not be added to it."
+          );
+        }
+
+        return true;
+      } catch (error) {
+        console.error(
+          "Create-and-assign mobile thread failed:",
+          error
+        );
+
+        setBulkActionError(
+          error.message ||
+            "The thread could not be created."
+        );
+
+        return false;
+      } finally {
+        setBulkActionPending(false);
+      }
+    },
+    [
+      fetchThreads,
+      selectedMessageIds,
+      setMessages,
+      setThreadMessages,
+      setThreads,
+    ]
+  );
+
+  // A selected working set belongs to one conversation view.
+  // Never carry it from main Chat into a different thread.
+  useEffect(() => {
+    cancelMobileSelectionMode();
+  }, [activeThreadId, cancelMobileSelectionMode]);
+
+  // Once the working set is empty, there is nothing for the
+  // drawer to operate on. Keep selection mode alive; close only
+  // the action surface.
+  useEffect(() => {
+    if (selectedCount === 0) {
+      setBulkActionsOpen(false);
+    }
+  }, [selectedCount]);
 
   const managedThread = managedThreadId
     ? threads.find(
@@ -489,8 +685,12 @@ export default function MobileChatPage() {
                 projectsLoading={projectsLoading}
                 projectMap={projectMap}
                 threads={threads}
-                multiSelectEnabled={false}
-                isSelected={false}
+                multiSelectEnabled={mobileSelectionMode}
+                isSelected={selectedMessageIds.includes(
+                  message.message_id
+                )}
+                onToggleSelect={toggleMobileSelectedMessage}
+                onLongPress={enterMobileSelectionMode}
                 showTtsControls={true}
                 showMessageActions={false}
               />
@@ -566,26 +766,55 @@ export default function MobileChatPage() {
         onToggleAssetPin={handleAssetPinToggle}
       />
 
-      <MobileComposer
-        museName={museName}
-        onSubmit={handleMobileSubmit}
-        disabled={thinking}
-        ephemeralFiles={ephemeralFiles}
-        injectedAssets={injectedAssets}
-        assetsById={assetsById}
-        onAttachFile={handleEphemeralAttach}
-        onRemoveEphemeral={(fileId) => {
-          setEphemeralFiles((previous) =>
-            previous.filter((file) => file.id !== fileId)
-          );
-        }}
-        onRemoveInjectedAsset={(assetId) => {
-          setInjectedAssets((previous) =>
-            previous.filter((asset) => asset.id !== assetId)
-          );
-        }}
-        onToggleInjectedAssetPin={handleAssetPinToggle}
-      />
+      {mobileSelectionMode && bulkActionsOpen && (
+        <MobileBulkActionDrawer
+          selectedCount={selectedCount}
+          selectedMessages={selectedMessages}
+          projects={projects}
+          threads={threads}
+          actionBusy={bulkActionPending}
+          actionError={bulkActionError}
+          onApplyAction={handleMobileBulkAction}
+          onCreateThreadAndAssign={
+            handleMobileCreateThreadAndAssign
+          }
+        />
+      )}
+
+      {mobileSelectionMode ? (
+        <MobileBulkActionBar
+          selectedCount={selectedCount}
+          actionsOpen={bulkActionsOpen}
+          disabled={thinking || connecting}
+          onToggleActions={() => {
+            setBulkActionsOpen((open) => !open);
+          }}
+          onCancel={cancelMobileSelectionMode}
+        />
+      ) : (
+        <MobileComposer
+          museName={museName}
+          onSubmit={handleMobileSubmit}
+          disabled={thinking}
+          ephemeralFiles={ephemeralFiles}
+          injectedAssets={injectedAssets}
+          assetsById={assetsById}
+          onAttachFile={handleEphemeralAttach}
+          onRemoveEphemeral={(fileId) => {
+            setEphemeralFiles((previous) =>
+              previous.filter((file) => file.id !== fileId)
+            );
+          }}
+          onRemoveInjectedAsset={(assetId) => {
+            setInjectedAssets((previous) =>
+              previous.filter((asset) =>
+                asset.id !== assetId
+              )
+            );
+          }}
+          onToggleInjectedAssetPin={handleAssetPinToggle}
+        />
+      )}
     </main>
   );
 }
