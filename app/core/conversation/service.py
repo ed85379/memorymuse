@@ -28,6 +28,7 @@ async def handle_conversation_turn(data: dict, client):
     source = data.get("source", "webui")
     to_modality = data.get("to_modality", source)
     prompt_type = data.get("prompt_type", "webui")
+    mobile_ui = data.get("mobile_ui", False)
 
     ## Optional client fields
     user_timestamp = data.get("timestamp")
@@ -213,6 +214,7 @@ async def handle_conversation_turn(data: dict, client):
         "message_ids_to_exclude": message_ids_to_exclude,
         "final_top_k": final_top_k,
         "ephemeral_files": ephemeral_files,
+        "mobile_ui": mobile_ui,
 
         ## Only relevant when in project-capable prompt type with pre-uploaded files
         "injected_file_ids": injected_file_ids,

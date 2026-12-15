@@ -63,6 +63,7 @@ def collect_prompt_context(**context_kwargs):
     applied_turn_results = context_kwargs.get("applied_turn_results", [])
     game_panel_open = context_kwargs.get("game_panel_open", False)
     retrieval_query = context_kwargs.get("retrieval_query", None)
+    mobile_ui = context_kwargs.get("mobile_ui", False)
 
     return {
         "local_timestamp": local_timestamp,
@@ -94,6 +95,7 @@ def collect_prompt_context(**context_kwargs):
         "applied_turn_results": applied_turn_results,
         "game_panel_open": game_panel_open,
         "retrieval_query": retrieval_query,
+        "mobile_ui": mobile_ui,
     }
 
 
@@ -315,7 +317,8 @@ class PromptBuilder:
                 author_name=ctx["author_name"],
                 timestamp=ctx["local_timestamp"],
                 project_name=ctx["project_name"],
-                thread_title=ctx["thread_title"]
+                thread_title=ctx["thread_title"],
+                mobile_ui=ctx["mobile_ui"],
             ),
             "formatting_instructions": lambda ctx: self.add_formatting_instructions(
                 source=ctx["source"]
@@ -547,15 +550,41 @@ class PromptBuilder:
 
         return self.ephemeral_files
 
-    def build_conversation_context(self, source_name, author_name, timestamp, project_name=None, thread_title=None):
-        project_display = ""
-        thread_display = ""
-        if project_name:
-            project_display = f"Active Project: {project_name}\n"
-        if thread_title:
-            thread_display = f"Active Thread: {thread_title}\n"
+    def build_conversation_context(
+            self,
+            source_name,
+            author_name,
+            timestamp,
+            mobile_ui=False,
+            project_name=None,
+            thread_title=None,
+    ):
+        location = "MobileUI / Frontend" if mobile_ui else source_name
 
-        display_block = f"[Conversation Context]\nCurrent Location: {source_name}\n{project_display}{thread_display}Speaking With: {author_name}\nCurrent Time: {timestamp}\n"
+        lines = [
+            "[Conversation Context]",
+            f"Current Location: {location}",
+        ]
+
+        if project_name:
+            lines.append(f"Active Project: {project_name}")
+
+        if thread_title:
+            lines.append(f"Active Thread: {thread_title}")
+
+        lines.extend([
+            f"Speaking With: {author_name}",
+            f"Current Time: {timestamp}",
+        ])
+
+        if mobile_ui:
+            lines.append(
+                "Interface Note: This response will appear in the MobileUI. "
+                "Favor a compact, easy-to-scan first response when the moment permits. "
+                "Do not sacrifice needed nuance, warmth, or substance merely to be brief."
+            )
+
+        display_block = "\n".join(lines) + "\n\n"
 
         return {"role": "system", "text": display_block}
 
