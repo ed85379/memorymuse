@@ -12,15 +12,16 @@ from app.services.llm.contracts import (
     NormalizedToolCall,
 )
 
-# Transitional imports.
-#
-# The first goal is preserving the known-good OpenAI Responses behavior while
-# extracting the provider boundary. Once this path is live and tested, move
-# these pure helpers out of openai_client.py into this package.
-from app.services.openai_client import (
+from app.core.conversation.muse_system_prompt import (
+    build_muse_system_prompt,
+)
+from app.services.llm.openai_responses_profiles import (
+    resolve_openai_responses_profile,
+)
+from app.services.llm.openai_responses_wire import (
     PROMPT_CACHE_KEYS,
     TOOL_OUTPUT_TYPES,
-    build_dev_content,
+    build_openai_developer_content,
     build_openai_input_messages,
     dump_openai_obj,
     extract_text_from_response_output,
@@ -77,11 +78,15 @@ class OpenAIResponsesAdapter:
             ),
         )
 
-        dev_content = build_dev_content(
-            dev_prompt,
-            muse_settings.get_section("muse_config").get("MUSE_NAME"),
-            # Cache boundary placement now belongs to the planned prompt sections,
-            # not to this entire developer blob.
+        system_prompt = build_muse_system_prompt(
+            dev_prompt=dev_prompt,
+            muse_name=muse_settings.get_section(
+                "muse_config"
+            ).get("MUSE_NAME"),
+        )
+
+        dev_content = build_openai_developer_content(
+            system_prompt,
             add_explicit_cache_breakpoint=False,
         )
 
