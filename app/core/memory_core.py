@@ -76,18 +76,18 @@ async def log_message(
         timestamp = datetime.now(timezone.utc)
 
     # Always auto-tag the message
-    try:
-        auto_tags = get_openai_autotags(message)
-    except Exception as e:
-        auto_tags = []
-        print(f"[auto-tag error]: {e}")
+    #try:
+    #    auto_tags = get_openai_autotags(message)
+    #except Exception as e:
+    #    auto_tags = []
+    #    print(f"[auto-tag error]: {e}")
 
     log_entry = {
         "timestamp": timestamp,
         "role": role,
         "source": source,
         "message": message,
-        "auto_tags": auto_tags,
+    #    "auto_tags": auto_tags,
         "user_tags": [],
         "flags": flags,
         "metadata": metadata or {},
