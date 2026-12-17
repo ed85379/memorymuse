@@ -15,9 +15,6 @@ from app.services.llm.contracts import (
 from app.core.conversation.muse_system_prompt import (
     build_muse_system_prompt,
 )
-from app.services.llm.openai_responses_profiles import (
-    resolve_openai_responses_profile,
-)
 from app.services.llm.openai_responses_wire import (
     PROMPT_CACHE_KEYS,
     TOOL_OUTPUT_TYPES,
@@ -163,6 +160,19 @@ class OpenAIResponsesAdapter:
             store=True,
             **request_kwargs,
         )
+
+        # Temporary for testing
+        for index, item in enumerate(response.output):
+            print(
+                "OpenAI output item:",
+                {
+                    "index": index,
+                    "type": getattr(item, "type", None),
+                    "name": getattr(item, "name", None),
+                    "server_label": getattr(item, "server_label", None),
+                    "status": getattr(item, "status", None),
+                },
+            )
 
         for item in response.output:
             item_type = getattr(item, "type", None)
