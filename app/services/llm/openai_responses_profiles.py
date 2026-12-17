@@ -20,7 +20,9 @@ class OpenAIResponsesProfile:
 
     def build_request_kwargs(self, *, prompt_cache_key: str) -> dict:
         kwargs = {
-            "reasoning": {"effort": self.reasoning_effort},
+            #"reasoning": {"effort": self.reasoning_effort},
+            # Temporary debugging. Summary on.
+            "reasoning": {"effort": self.reasoning_effort, "summary": "auto"},
             "max_output_tokens": self.max_output_tokens,
             "prompt_cache_key": prompt_cache_key,
         }
