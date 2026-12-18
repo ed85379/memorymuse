@@ -836,7 +836,7 @@ async def handle_muse_decision(
     Returns a terse summary string of processing results
     (e.g., 'Processed: speak; Error in remember_fact: ...').
     """
-    result = await get_openai_response(
+    result = await get_orchestrated_openai_response(
         dev_prompt,
         client=client,
         user_assistant_messages=user_assistant_messages,

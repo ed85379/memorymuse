@@ -12,7 +12,7 @@ from app.interfaces.websocket_server import broadcast_message
 from app.core.muse_responder import send_to_websocket, normalize_muse_experience_tags, process_commands_in_response
 from app.core.utils import write_system_log
 from app.core.time_location_utils import is_quiet_hour
-from app.services.openai_client import get_openai_response
+from app.services.openai_client import get_openai_response, get_orchestrated_openai_response
 from app.core.prompt_profiles import build_speak_prompt, build_journal_prompt
 from app.services.openai_client import mention_openai_client, journal_openai_client
 from app.core.journal_core import create_journal_entry
@@ -565,7 +565,7 @@ async def handle_mention_command(payload, to="webui", source="webui"):
         destination="webui"
     )
 
-    result = await get_openai_response(
+    result = await get_orchestrated_openai_response(
         dev_prompt=dev_prompt,
         user_assistant_messages=user_assistant_messages,
         client=mention_openai_client,
@@ -709,7 +709,7 @@ async def handle_journal_command(payload, entry_type="public", source=None):
 
     dev_prompt, user_assistant_messages, tool_bundle = build_journal_prompt(subject=subject, payload=payload)
 
-    result = await get_openai_response(
+    result = await get_orchestrated_openai_response(
         dev_prompt=dev_prompt,
         user_assistant_messages=user_assistant_messages,
         client=journal_openai_client,

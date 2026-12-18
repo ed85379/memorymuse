@@ -9,7 +9,7 @@ from app.api.queues import log_queue
 from app.config import muse_settings
 from app.core.time_location_utils import get_formatted_datetime
 from app.core.utils import write_system_log
-from app.services.openai_client import get_openai_response, journal_openai_client
+from app.services.openai_client import get_openai_response, journal_openai_client, get_orchestrated_openai_response
 
 from app.core.journaling.journaling_core import (
     JOURNAL_VISIBILITIES,
@@ -225,7 +225,7 @@ async def handle_write_journal_command(payload: dict, **kwargs) -> dict:
         retrieval_query=retrieval_query,
     )
 
-    result = await get_openai_response(
+    result = await get_orchestrated_openai_response(
         dev_prompt=dev_prompt,
         user_assistant_messages=user_assistant_messages,
         client=journal_openai_client,

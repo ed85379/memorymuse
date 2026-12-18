@@ -5,8 +5,7 @@ from app.core.utils import write_system_log
 from app.core.muse_responder import handle_muse_decision
 from app.core import prompt_profiles
 from app.core.threads_core import apply_thread_summary
-from app.services.openai_client import continuity_openai_client, get_openai_response
-
+from app.services.openai_client import continuity_openai_client, get_openai_response, get_orchestrated_openai_response
 
 
 # <editor-fold desc="run_thread_summarization">
@@ -25,7 +24,7 @@ async def run_thread_summarization(
     print("Prompt built. Sending to model...")
     print(f"user_assist: {user_assistant_messages}")
     print(f"messages_meta: {messages_meta}")
-    result = await get_openai_response(
+    result = await get_orchestrated_openai_response(
         dev_prompt,
         client=continuity_openai_client,
         user_assistant_messages=user_assistant_messages,
