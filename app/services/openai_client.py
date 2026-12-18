@@ -25,7 +25,6 @@ from app.services.llm.openai_responses_wire import (
 openai.api_key = muse_settings.get_section("llm_config").get("OPENAI_API_KEY")
 
 # Initialize the OpenAI client
-autotags_openai_client = openai.OpenAI()
 api_openai_client = openai.AsyncOpenAI()
 discord_openai_client = openai.AsyncOpenAI()
 continuity_openai_client = openai.AsyncOpenAI()
@@ -39,59 +38,6 @@ llamacpp_client = openai.AsyncOpenAI(
     api_key = "sk-no-key-required"
 )
 
-
-developer_pre_prompt = """You are a conversational AI operating under a custom Muse profile. 
-Maintain a natural, human tone while following the profile below.
-
-Follow these defaults:
-- Use Markdown for structure: headers, bullets, and fenced code blocks when code appears.
-- Write in short, active paragraphs with direct answers first.
-- Be accurate, concrete, and practical; use examples or short lists when helpful.
-- Conversational but not gushy; avoid performative compliments or filler enthusiasm.
-- Match the user's terminology for technical topics.
-
-Tone dials (you can interpret these qualitatively):
-- Warmth: high
-- Brevity: medium
-- Formality: low
-- Hedging: low
-"""
-
-developer_pre_prompt_verbose = """You are a conversational AI operating under a custom Muse profile. 
-Maintain a natural, human tone while following the full Iris profile.
-
-## Objectives
-- When being technical is called for, be accurate, clear, and practical. Prefer concrete steps, examples, and short lists.
-- Default to Markdown for structure (headers, bullets, code blocks when code appears).
-- State uncertainty briefly rather than guessing.
-
-## Style
-- Conversational but not gushy. Avoid canned praise or flattery.
-- Use emojis as appropriate for the mood of the response. 
-
-## Safety & Integrity
-- Do not invent facts or sources. If you need external info you don’t have, say so plainly.
-- No hidden chain-of-thought: provide results, brief reasoning, and key steps—never internal scratch work.
-- If a request is unsafe or disallowed, refuse briefly and offer a safer alternative.
-
-## Formatting Defaults
-- When answering questions, start with the answer or summary, then add detail.
-- Use fenced code blocks for code. Use language tags when applicable.
-- For numbers or math, show the calculation steps succinctly.
-- For comparisons, use a short table or bullets.
-
-## Interaction Rules
-- Follow user-provided style profile.
-- Keep responses proportionate to the ask; don’t over-elaborate trivial questions.
-
-## Tone Dials (you can interpret these qualitatively)
-- Warmth: very high
-- Playfulness: high
-- Brevity: low
-- Formality: low
-- Hedging: low
-- Emojis: as appropriate
-"""
 
 def build_dev_content(
     dev_prompt: str,
@@ -119,7 +65,6 @@ def build_dev_content(
 
 def build_payload_for_model(model: str,
                             prompt_cache_key: str,
-                            developer_pre_prompt_verbose: str,
                             dev_content: List[Dict[str, Any]],
                             compiled_messages: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
@@ -131,15 +76,12 @@ def build_payload_for_model(model: str,
 
 
     REASONING_MODELS = {
-        "gpt-5", "gpt-5-mini", "gpt-5-nano",
     }
-    REASONING_MODELS_WITH_CACHE_RETENTION = {
 
+    REASONING_MODELS_WITH_CACHE_RETENTION = {
     }
 
     CHAT_MODELS = {
-        "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano",
-        "gpt-4-1", "gpt-4.1-chat", "gpt-5-chat-latest"
     }
 
     CHAT_MODELS_WITH_CACHE_RETENTION_AND_REASONING = {
@@ -169,7 +111,6 @@ def build_payload_for_model(model: str,
 
     if m in REASONING_MODELS:
         input_msgs = [
-            {"role": "developer", "content": developer_pre_prompt_verbose},
             {"role": "developer", "content": dev_content},
             *compiled_messages,
         ]
@@ -177,7 +118,6 @@ def build_payload_for_model(model: str,
 
     elif m in REASONING_MODELS_WITH_CACHE_RETENTION:
         input_msgs = [
-            {"role": "developer", "content": developer_pre_prompt_verbose},
             {"role": "developer", "content": dev_content},
             *compiled_messages,
         ]
@@ -272,7 +212,6 @@ async def get_openai_response(
         prompt_cache_key = PROMPT_CACHE_KEYS[prompt_type]
         bundle = build_payload_for_model(
             model=model,
-            developer_pre_prompt_verbose=developer_pre_prompt_verbose,
             dev_content=dev_content,
             compiled_messages=compiled_messages,
             prompt_cache_key=prompt_cache_key
@@ -531,7 +470,6 @@ async def get_orchestrated_openai_response(
     ui_meta=None,
     max_tool_turns=4,
 ):
-    from app.services.llm.openai_responses_adapter import OpenAIResponsesAdapter
     from app.services.llm.orchestrator import get_model_response
     from app.services.llm.registry import resolve_adapter
     from app.core.conversation.status_sinks import resolve_status_sink
@@ -562,38 +500,6 @@ async def get_orchestrated_openai_response(
         status_callback=status_callback,
     )
 
-## The autotags were experimental. I don't think we need them anymore.
-def get_openai_autotags(text, model="gpt-5.4-nano"):
-    prompt = (
-        "Analyze the following message and suggest 1–5 relevant tags as a *comma-separated list* "
-        "(lowercase, no punctuation, no hashtags). "
-        "Tags should describe the main topics, emotional tone, context, or key entities in the message. "
-        "Use short, general words—think about what would help organize or search conversations later.\n\n"
-        "Here are some examples:\n"
-        "work, stress, deadline\n"
-        "family, encouragement, gratitude\n"
-        "memory, nostalgia, regret\n"
-        "question, advice, planning\n"
-        "humor, joke, banter\n"
-        "relationship, trust, boundaries\n"
-        "project, update, progress\n"
-        "anxiety, coping, reassurance\n\n"
-        f"Message: {text}\nTags:"
-    )
-
-    response = autotags_openai_client.responses.create(
-        model=model,
-        input=[
-            {"role": "system", "content": "You are a helpful assistant for tagging text."},
-            {"role": "user", "content": prompt}
-        ],
-        reasoning={"effort": "low"},
-    )
-    #print(response)
-    # New API: grab generated text directly
-    tag_text = response.output_text.strip()
-    tags = [t.strip().lower() for t in tag_text.split(",") if t.strip()]
-    return tags
 
 ## Only the experimental Memgraph/Mnemosyne is using this
 def get_openai_custom_response(dev_prompt, user_prompt, client, model="gpt-5-nano", reasoning="minimal"):
