@@ -6,6 +6,7 @@ import { CircleQuestionMark, Info } from "lucide-react";
 import { useConfig  } from "@/hooks/ConfigContext";
 import { useFeatures } from "@/hooks/FeaturesContext";
 import { SETTINGS_META } from "@/config/configMeta";
+import LLMOrchestrationSection from "@/components/app/LLMOrchestrationSection";
 import {
   Accordion,
   AccordionItem,
@@ -959,6 +960,15 @@ export default function SettingsPanel({
             }
             onSaveSection={() => handleSaveSection("llm_config")}
           />
+        </AccordionContent>
+      </AccordionItem>
+      <AccordionItem value="llm-orchestration">
+        <AccordionTrigger className="text-xs font-medium">
+          LLM Orchestration
+        </AccordionTrigger>
+
+        <AccordionContent className="space-y-2 pt-1">
+          <LLMOrchestrationSection />
         </AccordionContent>
       </AccordionItem>
       {admin.ENABLE_TTS && (

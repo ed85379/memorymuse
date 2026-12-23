@@ -101,3 +101,36 @@ def resolve_openai_responses_profile(model: str) -> OpenAIResponsesProfile:
             "No hard-coded OpenAI Responses profile exists for "
             f"model {model!r}."
         ) from exc
+
+def _openai_model_label(model_id: str) -> str:
+    parts = model_id.split("-")
+
+    return " ".join(
+        "GPT" if part == "gpt" else part.capitalize()
+        for part in parts
+    )
+
+
+def get_openai_responses_catalog_models() -> list[dict]:
+    """
+    UI-safe model catalog derived from the same exact-model profile resolver
+    used by the OpenAI Responses adapter.
+
+    Catalog IDs are stable MemoryMuse IDs. `api_model_id` is the literal
+    provider model name sent to OpenAI.
+    """
+    models = []
+
+    for model_id in sorted(_PROFILE_BY_MODEL):
+        profile = _PROFILE_BY_MODEL[model_id]
+
+        models.append(
+            {
+                "id": f"openai.responses.{model_id}",
+                "label": _openai_model_label(model_id),
+                "api_model_id": model_id,
+                "profile_id": profile.profile_id,
+            }
+        )
+
+    return models

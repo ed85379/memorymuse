@@ -18,6 +18,16 @@ from app.core.states_core import (
     update_files_state,
     get_active_time_skip_window,
     )
+from app.services.llm.registry import get_llm_connection_catalog
+from app.services.llm.orchestration_config import (
+    LLMConnectionNotFoundError,
+    LLMOrchestrationConfigError,
+    create_llm_connection,
+    delete_llm_connection,
+    get_llm_orchestration,
+    update_llm_connection,
+    update_llm_lanes,
+)
 
 # --------------------------
 # /api/config
@@ -64,6 +74,87 @@ def patch_user_config(patch: UserConfigPatch):
 
     # return merged doc
     return muse_settings.get_all()
+
+# --------------------------
+# LLM orchestration config
+# --------------------------
+
+@config_router.get("/llm-orchestration/catalog")
+def get_llm_orchestration_catalog():
+    """
+    UI-safe code-owned inventory of provider/transport/model options that the
+    installed runtime can actually resolve.
+    """
+    return get_llm_connection_catalog()
+
+
+@config_router.get("/llm-orchestration")
+def get_llm_orchestration_config():
+    return get_llm_orchestration()
+
+
+@config_router.post(
+    "/llm-orchestration/connections",
+    status_code=201,
+)
+def create_llm_orchestration_connection(
+    payload: dict = Body(...),
+):
+    try:
+        return create_llm_connection(payload)
+    except LLMOrchestrationConfigError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@config_router.patch(
+    "/llm-orchestration/connections/{connection_id}"
+)
+def patch_llm_orchestration_connection(
+    connection_id: str,
+    payload: dict = Body(...),
+):
+    try:
+        return update_llm_connection(connection_id, payload)
+    except LLMConnectionNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="LLM connection not found.",
+        )
+    except LLMOrchestrationConfigError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@config_router.delete(
+    "/llm-orchestration/connections/{connection_id}"
+)
+def remove_llm_orchestration_connection(
+    connection_id: str,
+):
+    try:
+        delete_llm_connection(connection_id)
+        return {
+            "status": "deleted",
+            "connection_id": connection_id,
+        }
+    except LLMConnectionNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="LLM connection not found.",
+        )
+    except LLMOrchestrationConfigError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+@config_router.patch("/llm-orchestration/lanes")
+def patch_llm_orchestration_lanes(
+    payload: dict = Body(...),
+):
+    try:
+        return update_llm_lanes(payload)
+    except LLMOrchestrationConfigError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
 
 # Old stuff
 @config_router.put("/{key}")
