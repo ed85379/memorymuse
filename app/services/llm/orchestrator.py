@@ -11,7 +11,10 @@ from app.services.llm.contracts import (
     LLMAdapter,
     ModelTurn,
 )
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from app.services.llm.runtime import ResolvedLLMLane
 
 StatusCallback = Callable[
     [str, str | None, dict[str, Any] | None],
@@ -162,7 +165,8 @@ async def _execute_tool_call(
 
 async def get_model_response(
     *,
-    adapter: LLMAdapter,
+    lane: "ResolvedLLMLane | None" = None,
+    adapter: LLMAdapter | None = None,
     dev_prompt: str,
     user_assistant_messages: list[dict[str, Any]] | None = None,
     prompt_type: str = "default",
@@ -191,20 +195,39 @@ async def get_model_response(
       - message persistence.
     """
 
-    resolved_model = (
-        model
-        or muse_settings.get_section("llm_config").get("OPENAI_MODEL")
-    )
+    if lane is not None:
+        if adapter is not None or model is not None:
+            raise TypeError(
+                "Pass either lane or legacy adapter/model arguments, not both."
+            )
 
-    if not resolved_model:
-        return {
-            "text": "",
-            "tool_calls": [],
-            "tool_results": [],
-            "usage": [],
-            "assets": [],
-            "error": "No model was supplied or configured.",
-        }
+        resolved_adapter = lane.adapter
+        resolved_model = lane.api_model_id
+
+    else:
+        if adapter is None:
+            raise TypeError(
+                "Legacy get_model_response() calls require an adapter."
+            )
+
+        resolved_adapter = adapter
+
+        resolved_model = (
+                model
+                or muse_settings.get_section("llm_config").get(
+            "OPENAI_MODEL"
+        )
+        )
+
+        if not resolved_model:
+            return {
+                "text": "",
+                "tool_calls": [],
+                "tool_results": [],
+                "usage": [],
+                "assets": [],
+                "error": "No model was supplied or configured.",
+            }
 
     handlers = handlers or {}
 
@@ -229,7 +252,7 @@ async def get_model_response(
             ui_meta,
         )
 
-        turn: ModelTurn = await adapter.start_turn(
+        turn: ModelTurn = await resolved_adapter.start_turn(
             dev_prompt=dev_prompt,
             messages=user_assistant_messages or [],
             model=resolved_model,
@@ -324,7 +347,7 @@ async def get_model_response(
                 ui_meta,
             )
 
-            turn = await adapter.continue_turn(
+            turn = await resolved_adapter.continue_turn(
                 continuation=turn.continuation,
                 tool_results=executed_results,
                 tools=tools,

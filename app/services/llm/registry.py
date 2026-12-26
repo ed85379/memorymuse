@@ -35,8 +35,15 @@ class LLMTransportRegistration:
     models_factory: Callable[[], list[dict]]
 
 
-def build_openai_responses_adapter(*, client):
-    return OpenAIResponsesAdapter(client)
+def build_openai_responses_adapter(
+    *,
+    client,
+    profile_basis_model: str | None = None,
+):
+    return OpenAIResponsesAdapter(
+        client,
+        profile_basis_model=profile_basis_model,
+    )
 
 
 LLM_TRANSPORT_REGISTRY = {
@@ -61,7 +68,13 @@ ADAPTER_FACTORIES = {
 }
 
 
-def resolve_adapter(*, provider: str, transport: str, client):
+def resolve_adapter(
+    *,
+    provider: str,
+    transport: str,
+    client,
+    profile_basis_model: str | None = None,
+):
     registration = LLM_TRANSPORT_REGISTRY.get((provider, transport))
 
     if registration is None:
@@ -69,7 +82,10 @@ def resolve_adapter(*, provider: str, transport: str, client):
             f"Unsupported LLM provider/transport: {provider}/{transport}"
         )
 
-    return registration.adapter_factory(client=client)
+    return registration.adapter_factory(
+        client=client,
+        profile_basis_model=profile_basis_model,
+    )
 
 
 def get_llm_connection_catalog() -> dict:

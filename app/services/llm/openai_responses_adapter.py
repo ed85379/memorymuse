@@ -53,8 +53,14 @@ class OpenAIResponsesAdapter:
     application-level tool-loop policy.
     """
 
-    def __init__(self, client: Any):
+    def __init__(
+            self,
+            client: Any,
+            *,
+            profile_basis_model: str | None = None,
+    ):
         self.client = client
+        self.profile_basis_model = profile_basis_model
 
     async def start_turn(
             self,
@@ -66,7 +72,9 @@ class OpenAIResponsesAdapter:
             tools: list[dict[str, Any]] | None,
             tool_choice: Any,
     ) -> ModelTurn:
-        profile = resolve_openai_responses_profile(model)
+        profile = resolve_openai_responses_profile(
+            self.profile_basis_model or model
+        )
 
         compiled_messages = build_openai_input_messages(
             messages or [],

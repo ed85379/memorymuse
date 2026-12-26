@@ -262,6 +262,7 @@ async def handle_conversation_turn(data: dict, client):
         tool_bundle=tool_bundle,
         command_context=command_context,
         to_modality=to_modality,
+        lane_id="default",
     )
 
 
@@ -472,6 +473,7 @@ async def run_conversation_model_turn(
     prompt_type,
     tool_bundle,
     command_context,
+    lane_id: str | None = None,
 ):
     return await route_user_input(
         dev_prompt=dev_prompt,
@@ -480,6 +482,7 @@ async def run_conversation_model_turn(
         prompt_type=prompt_type,
         tool_bundle=tool_bundle,
         command_context=command_context,
+        lane_id=lane_id,
     )
 
 async def run_model_turns_with_optional_followup(
@@ -491,6 +494,7 @@ async def run_model_turns_with_optional_followup(
     tool_bundle,
     command_context,
     to_modality,
+    lane_id: str | None = None,
 ):
     result = await run_conversation_model_turn(
         dev_prompt=dev_prompt,
@@ -499,6 +503,7 @@ async def run_model_turns_with_optional_followup(
         prompt_type=prompt_type,
         tool_bundle=tool_bundle,
         command_context=command_context,
+        lane_id=lane_id,
     )
 
     if not result.response_text.strip():
@@ -529,6 +534,7 @@ async def run_model_turns_with_optional_followup(
             prompt_type=prompt_type,
             tool_bundle=tool_bundle,
             command_context=command_context,
+            lane_id=lane_id,
         )
 
         if followup_result.response_text.strip():

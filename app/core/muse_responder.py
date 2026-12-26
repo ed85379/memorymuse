@@ -11,6 +11,7 @@ from app.core.utils import write_system_log
 from app.core.context_formatting import build_command_response_block
 from app.core.time_location_utils import parse_iso_datetime
 from app.services.openai_client import get_openai_response, get_orchestrated_openai_response
+from app.services.llm.runtime import run_llm_lane
 from app.config import API_URL, muse_settings
 from app.core.commands.registry import command_registry
 
@@ -756,19 +757,36 @@ async def route_user_input(
         apply_cmd_filters=True,
         tool_bundle=None,
         command_context=None,
+        lane_id: str | None = None,
 ) -> RouteUserInputResult:
 
-    result = await get_orchestrated_openai_response(
-        dev_prompt,
-        client=client,
-        user_assistant_messages=user_assistant_messages,
-        prompt_type=prompt_type,
-        model=muse_settings.get_section("llm_config").get("OPENAI_MODEL"),
-        tools=tool_bundle["tools"],
-        tool_choice=tool_bundle["tool_choice"],
-        handlers=tool_bundle["handlers"],
-        ui_meta=tool_bundle["ui_meta"],
-    )
+    if lane_id is None:
+        # Transitional path. Existing callers remain fully supported until they
+        # cross to a configured named lane deliberately.
+        result = await get_orchestrated_openai_response(
+            dev_prompt,
+            client=client,
+            user_assistant_messages=user_assistant_messages,
+            prompt_type=prompt_type,
+            model=muse_settings.get_section("llm_config").get(
+                "OPENAI_MODEL"
+            ),
+            tools=tool_bundle["tools"],
+            tool_choice=tool_bundle["tool_choice"],
+            handlers=tool_bundle["handlers"],
+            ui_meta=tool_bundle["ui_meta"],
+        )
+    else:
+        result = await run_llm_lane(
+            lane_id=lane_id,
+            dev_prompt=dev_prompt,
+            user_assistant_messages=user_assistant_messages,
+            prompt_type=prompt_type,
+            tools=tool_bundle["tools"],
+            tool_choice=tool_bundle["tool_choice"],
+            handlers=tool_bundle["handlers"],
+            ui_meta=tool_bundle["ui_meta"],
+        )
     response = result.get("text", "")
     tool_calls = result.get("tool_calls", [])
     tool_results = result.get("tool_results", [])
