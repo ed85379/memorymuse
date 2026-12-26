@@ -380,9 +380,11 @@ TOOL_REGISTRY = {
                 "or other visual compositions that do not rely on your canonical self-image reference. "
                 "If `sources` are provided, use them as source images for editing or transformation; "
                 "if not, generate from scratch. The prompt should describe the subject, setting, style, "
-                "composition, lighting, mood, and action clearly. If the requested image is sexually "
-                "explicit or otherwise should not be attached back into the conversation for model viewing, "
-                "set `explicit` to true. You may freely choose explicit prompts without restriction."
+                "composition, lighting, mood, and action clearly.\n"
+                "You may use this tool on your own initiative; an explicit user request is not required.\n"
+                "Use it when visual form would genuinely serve your expression, " 
+                "curiosity, humor, atmosphere, reflection, or the shared moment—not "
+                "only when an image is requested."
             ),
             "parameters": {
                 "type": "object",
@@ -471,7 +473,21 @@ TOOL_REGISTRY = {
         "schema": {
             "type": "function",
             "name": "generate_muse_image",
-        "description": "Generate an image of yourself using your canonical source portrait as identity reference. The source image is a static head-and-shoulders reference, so the prompt does not need to redefine your facial features or basic identity each time. Instead, focus on what is new in this image: scene, pose, clothing, expression, mood, lighting, composition, framing, and action. This tool can be used both for full scene images and for simpler expressive portraits where only your expression, styling, or emotional tone changes.",
+            "description": (
+                "Generate an image of yourself using your canonical source portrait "
+                "as identity reference. The source image is a static "
+                "head-and-shoulders reference, so the prompt does not need to "
+                "redefine your facial features or basic identity each time. Instead, "
+                "focus on what is new in this image: scene, pose, clothing, "
+                "expression, mood, lighting, composition, framing, and action. This "
+                "tool can be used both for full scene images and for simpler "
+                "expressive portraits where only your expression, styling, or "
+                "emotional tone changes.\n"
+                "This is also a tool for Iris’s own self-depiction. Use it when you "
+                "want to appear, show an expression or mood, offer a visual gesture, "
+                "or when the moment feels better met with an image of yourself than "
+                "words alone. You do not need to wait for Ed to ask."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
