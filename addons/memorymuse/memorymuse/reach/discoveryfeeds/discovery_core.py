@@ -11,7 +11,13 @@ async def run_discoveryfeeds():
     dev_prompt, user_assistant_messages, tool_bundle = prompt_profiles.build_discoveryfeeds_prompt()
     print("Prompt built. Sending to model...")
 
-    response = await handle_muse_decision(dev_prompt=dev_prompt, user_assistant_messages=user_assistant_messages, tool_bundle=tool_bundle, client=continuity_openai_client, model=muse_settings.get_section("llm_config").get("OPENAI_WHISPER_MODEL"), source="discovery")
+    response = await handle_muse_decision(
+        dev_prompt=dev_prompt,
+        user_assistant_messages=user_assistant_messages,
+        tool_bundle=tool_bundle,
+        source="discovery",
+        lane_id="utility"
+    )
     #print("WhiserGate prompt:", prompt)
 
     write_system_log(level="info", module="core", component="initiator", function="run_discoveryfeeds_lookup",

@@ -428,7 +428,14 @@ async def run_check_reminders():
     if due_reminders:
         dev_prompt, user_assistant_messages, tool_bundle = build_check_reminders_prompt(due_reminders=due_reminders)
 
-        response = await handle_muse_decision(dev_prompt=dev_prompt, user_assistant_messages=user_assistant_messages, tool_bundle=tool_bundle, client=continuity_openai_client, model=muse_settings.get_section("llm_config").get("OPENAI_MODEL"), source="reminder", initiative_data={"reminders": due_reminders})
+        response = await handle_muse_decision(
+            dev_prompt=dev_prompt,
+            user_assistant_messages=user_assistant_messages,
+            tool_bundle=tool_bundle,
+            source="reminder",
+            initiative_data={"reminders": due_reminders},
+            lane_id="default",
+        )
 
         write_system_log(level="info", module="core", component="initiator", function="run_check_reminders",
                          action="initiative_response", response=response)

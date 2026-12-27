@@ -13,6 +13,7 @@ from app.config import WEBSOCKET_URL, muse_settings
 from app.core.memory_core import log_message
 from app.services.openai_client import get_openai_response, discord_openai_client, get_orchestrated_openai_response
 from app.core.prompt_profiles import build_discord_prompt
+from app.services.llm.runtime import run_llm_lane
 
 DISCORD_TOKEN = muse_settings.get_section("social_config").get("DISCORD_TOKEN")
 PRIMARY_USER_DISCORD_ID = muse_settings.get_section("social_config").get("PRIMARY_USER_DISCORD_ID")
@@ -111,12 +112,11 @@ async def handle_incoming_discord_message(message):
             #print(f"USER PROMPT: {user_prompt}")
             #print(f"ATTACHMENTS: {ephemeral_images}")
             # Get Muse's response
-            result = await get_orchestrated_openai_response(
-                dev_prompt,
+            result = await run_llm_lane(
+                lane_id="default",
+                dev_prompt=dev_prompt,
                 user_assistant_messages=messages,
-                client=discord_openai_client,
                 prompt_type="discord",
-                model=muse_settings.get_section("llm_config").get("OPENAI_MODEL"),
                 tools=tool_bundle["tools"],
                 tool_choice=tool_bundle["tool_choice"],
                 handlers=tool_bundle["handlers"],

@@ -11,7 +11,13 @@ async def run_initiative():
 
     print("Prompt built. Sending to model...")
 
-    response = await handle_muse_decision(dev_prompt=dev_prompt, user_assistant_messages=user_assistant_messages, tool_bundle=tool_bundle, client=continuity_openai_client, model=muse_settings.get_section("llm_config").get("OPENAI_WHISPER_MODEL"), source="initiative")
+    response = await handle_muse_decision(
+        dev_prompt=dev_prompt,
+        user_assistant_messages=user_assistant_messages,
+        tool_bundle=tool_bundle,
+        source="initiative",
+        lane_id="utility",
+    )
     #print("Initiative prompt:", prompt)
     write_system_log(level="info", module="core", component="initiator", function="run_initiative",
                            action="initiative_response", response=response)

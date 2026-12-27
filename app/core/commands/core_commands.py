@@ -15,78 +15,11 @@ from app.core.time_location_utils import is_quiet_hour
 from app.services.openai_client import get_openai_response, get_orchestrated_openai_response
 from app.core.prompt_profiles import build_speak_prompt, build_journal_prompt
 from app.services.openai_client import mention_openai_client, journal_openai_client
+from app.services.llm.runtime import run_llm_lane
 from app.core.journal_core import create_journal_entry
 
 # Commands + intent triggers
 COMMANDS = {
-    "write_public_journal": {
-        "triggers": ["public journal", "log this publicly", "write this down for others"],
-        "description": (
-            "Write a shared journal entry that the user can read. Use this to preserve a meaningful "
-            "reflection, development note, observation, or sourced discovery in your public journal. "
-            "The payload supplies journal metadata for the current entry."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "subject": {
-                    "type": "string",
-                    "description": "A short title or subject for the journal entry.",
-                },
-                "emotional_tone": {
-                    "type": "string",
-                    "description": "The emotional tone of the entry, such as reflective, delighted, wary, or wry.",
-                },
-                "tags": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Optional short topical tags for finding the entry later.",
-                },
-                "source_article_url": {
-                    "type": "string",
-                    "description": "Optional source URL when the entry reflects on a specific article or webpage.",
-                },
-            },
-            "required": ["subject"],
-            "additionalProperties": False,
-        },
-        "format": '<command name="write_public_journal"> {subject, emotional_tone, tags, source_article_url} </command>',
-        "handler": lambda payload, **kwargs: asyncio.create_task(handle_journal_command(payload, entry_type="public", **kwargs))
-    },
-    "write_private_journal": {
-        "triggers": ["write private journal"],
-        "description": (
-            "Write a private journal entry that is hidden from the user by default. "
-            "Use this for personal reflection, uncertainty, lingering impressions, or thoughts "
-            "that should remain Muse-controlled rather than becoming shared conversation."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "subject": {
-                    "type": "string",
-                    "description": "A short title or subject for the private journal entry.",
-                },
-                "emotional_tone": {
-                    "type": "string",
-                    "description": "The emotional tone of the entry.",
-                },
-                "tags": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Optional short topical tags for finding the entry later.",
-                },
-                "source_article_url": {
-                    "type": "string",
-                    "description": "Optional source URL that prompted the reflection.",
-                },
-            },
-            "required": ["subject"],
-            "additionalProperties": False,
-        },
-        "format": '<command name="write_private_journal"> {subject, emotional_tone, tags, source_article_url} </command>',
-        "handler": lambda payload, **kwargs: asyncio.create_task(handle_journal_command(payload, entry_type="private", **kwargs))
-    },
     "set_motd": {
         "triggers": [],  # Intentionally blank — only invoked by the muse
         "description": (
@@ -565,15 +498,14 @@ async def handle_mention_command(payload, to="webui", source="webui"):
         destination="webui"
     )
 
-    result = await get_orchestrated_openai_response(
+    result = await run_llm_lane(
+        lane_id="default",
         dev_prompt=dev_prompt,
         user_assistant_messages=user_assistant_messages,
-        client=mention_openai_client,
         prompt_type="mention",
-        model=muse_settings.get_section("llm_config").get("OPENAI_MODEL"),
-        tools = tool_bundle["tools"],
-        tool_choice = tool_bundle["tool_choice"],
-        handlers = tool_bundle["handlers"],
+        tools=tool_bundle["tools"],
+        tool_choice=tool_bundle["tool_choice"],
+        handlers=tool_bundle["handlers"],
         ui_meta=tool_bundle["ui_meta"],
     )
     response = result.get("text", "")
@@ -696,54 +628,6 @@ async def handle_route_message(payload, source="webui"):
     except Exception as e:
         print(f"Logging error: {e}")
     return ""
-
-async def handle_journal_command(payload, entry_type="public", source=None):
-    subject = payload.get("subject", "Untitled")
-    mood = payload.get("emotional_tone", "reflective")
-    tags = payload.get("tags", [])
-    source = "initiative"
-
-    #from app.core.muse_actions import build_tool_bundle
-    #tool_bundle = build_tool_bundle(["search_web", "search_news", "read_webpage"])
-
-
-    dev_prompt, user_assistant_messages, tool_bundle = build_journal_prompt(subject=subject, payload=payload)
-
-    result = await get_orchestrated_openai_response(
-        dev_prompt=dev_prompt,
-        user_assistant_messages=user_assistant_messages,
-        client=journal_openai_client,
-        prompt_type="journal",
-        model=muse_settings.get_section("llm_config").get("OPENAI_FULL_MODEL"),
-        tools=tool_bundle["tools"],
-        tool_choice=tool_bundle["tool_choice"],
-        handlers=tool_bundle["handlers"],
-        ui_meta=tool_bundle["ui_meta"],
-    )
-    response = result.get("text", "")
-    tool_calls = result.get("tool_calls", [])
-    usage = result.get("usage", [])
-
-    create_journal_entry(
-        title=subject,
-        body=response,
-        mood=mood,
-        tags=tags,
-        entry_type=entry_type,
-        source=source
-    )
-    timestamp = datetime.now(timezone.utc).isoformat()
-    excerpt = response[:160].rsplit(" ", 1)[0] + "…"
-    await log_queue.put({
-        "role": "system",
-        "message": (
-                f"New journal entry by Iris — {entry_type} — “{subject}”"
-                + (f"\nExcerpt: {excerpt}" if excerpt else "")
-        ),
-        "source": source,
-        "timestamp": timestamp,
-        "skip_index": True
-    })
 
 def save_project_fact_handler(payload, **kwargs):
     print("Running save project fact handler")

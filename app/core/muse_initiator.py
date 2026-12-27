@@ -6,7 +6,7 @@ from app.core.muse_responder import handle_muse_decision
 from app.core import prompt_profiles
 from app.core.threads_core import apply_thread_summary
 from app.services.openai_client import continuity_openai_client, get_openai_response, get_orchestrated_openai_response
-
+from app.services.llm.runtime import run_llm_lane
 
 # <editor-fold desc="run_thread_summarization">
 async def run_thread_summarization(
@@ -24,12 +24,11 @@ async def run_thread_summarization(
     print("Prompt built. Sending to model...")
     print(f"user_assist: {user_assistant_messages}")
     print(f"messages_meta: {messages_meta}")
-    result = await get_orchestrated_openai_response(
-        dev_prompt,
-        client=continuity_openai_client,
+    result = await run_llm_lane(
+        lane_id="utility",
+        dev_prompt=dev_prompt,
         user_assistant_messages=user_assistant_messages,
         prompt_type="summarizer",
-        model=muse_settings.get_section("llm_config").get("OPENAI_WHISPER_MODEL"),
         tools=tool_bundle["tools"],
         tool_choice=tool_bundle["tool_choice"],
         handlers=tool_bundle["handlers"],

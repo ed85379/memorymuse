@@ -323,9 +323,6 @@ class PromptBuilder:
             "formatting_instructions": lambda ctx: self.add_formatting_instructions(
                 source=ctx["source"]
             ),
-            "journal_snippets": lambda ctx: self.add_journal_thoughts(
-                query=user_input,
-            ),
             "journal_snippets_v2": lambda ctx: add_journal_snippets(
                 query=user_input,
             ),
@@ -1107,19 +1104,6 @@ class PromptBuilder:
             )
             #self.segments["discord_graphdb_memory"] = f"[Discord Memory]\n\n{formatted}"
 
-
-    def add_journal_thoughts(self, query="*", top_k=5):
-        thoughts = journal_core.search_indexed_journal(query=query, top_k=top_k, include_private=True)
-        if thoughts:
-            formatted_entries = "\n\n".join(utils.format_journal_entry(t) for t in thoughts)
-            journal_entries = (
-                "[Iris's Journal]\n"
-                "Author: Iris (Muse)\n"
-                "Purpose: Personal reflection — not user input\n"
-                f"{formatted_entries}"
-            )
-
-            return {"role": "user","text": journal_entries}
 
     def add_discovery_snippets(self, query="*", max_items=5):
         snippets = discovery_core.fetch_discoveryfeeds(max_per_feed=10)

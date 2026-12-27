@@ -10,6 +10,7 @@ from app.config import muse_settings
 from app.core.time_location_utils import get_formatted_datetime
 from app.core.utils import write_system_log
 from app.services.openai_client import get_openai_response, journal_openai_client, get_orchestrated_openai_response
+from app.services.llm.runtime import run_llm_lane
 
 from app.core.journaling.journaling_core import (
     JOURNAL_VISIBILITIES,
@@ -225,12 +226,11 @@ async def handle_write_journal_command(payload: dict, **kwargs) -> dict:
         retrieval_query=retrieval_query,
     )
 
-    result = await get_orchestrated_openai_response(
+    result = await run_llm_lane(
+        lane_id="default",
         dev_prompt=dev_prompt,
         user_assistant_messages=user_assistant_messages,
-        client=journal_openai_client,
         prompt_type="journal",
-        model=muse_settings.get_section("llm_config").get("OPENAI_FULL_MODEL"),
         tools=tool_bundle["tools"],
         tool_choice=tool_bundle["tool_choice"],
         handlers=tool_bundle["handlers"],

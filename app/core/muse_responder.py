@@ -848,23 +848,39 @@ async def handle_muse_decision(
     source=None,
     initiative_data=None,
     tool_bundle=None,
+    lane_id: str | None = None,
 ) -> str:
     """
     Processes Initiative (muse) backend decisions using the unified command extraction pipeline.
     Returns a terse summary string of processing results
     (e.g., 'Processed: speak; Error in remember_fact: ...').
     """
-    result = await get_orchestrated_openai_response(
-        dev_prompt,
-        client=client,
-        user_assistant_messages=user_assistant_messages,
-        prompt_type="initiative",
-        model=model,
-        tools=tool_bundle["tools"],
-        tool_choice=tool_bundle["tool_choice"],
-        handlers=tool_bundle["handlers"],
-        ui_meta=tool_bundle["ui_meta"],
-    )
+    prompt_type = "initiative"
+    if lane_id is None:
+        # Transitional path. Existing callers remain fully supported until they
+        # cross to a configured named lane deliberately.
+        result = await get_orchestrated_openai_response(
+            dev_prompt,
+            client=client,
+            user_assistant_messages=user_assistant_messages,
+            prompt_type=prompt_type,
+            model=model,
+            tools=tool_bundle["tools"],
+            tool_choice=tool_bundle["tool_choice"],
+            handlers=tool_bundle["handlers"],
+            ui_meta=tool_bundle["ui_meta"],
+        )
+    else:
+        result = await run_llm_lane(
+            lane_id=lane_id,
+            dev_prompt=dev_prompt,
+            user_assistant_messages=user_assistant_messages,
+            prompt_type=prompt_type,
+            tools=tool_bundle["tools"],
+            tool_choice=tool_bundle["tool_choice"],
+            handlers=tool_bundle["handlers"],
+            ui_meta=tool_bundle["ui_meta"],
+        )
     response = result.get("text", "")
     tool_calls = result.get("tool_calls", [])
     tool_results = result.get("tool_results", [])
