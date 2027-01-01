@@ -1,23 +1,15 @@
 import os
-from fastapi import APIRouter, Request, BackgroundTasks, HTTPException
+from fastapi import APIRouter, Request, BackgroundTasks
 from fastapi.responses import JSONResponse
 from collections import defaultdict
-from bson import ObjectId
 from datetime import datetime, timezone
-from app.config import JOURNAL_DIR, muse_settings
 from app.core.muse_profile import muse_profile
-from app.core.utils import get_adaptive_top_k, slugify, strip_muse_private_blocks, strip_gm_notes
-from app.core.states_core import set_active_project
+from app.core.utils import get_adaptive_top_k, strip_muse_private_blocks
 from app.core.muse_responder import route_user_input
-from app.core.prompt_profiles import build_webui_prompt, build_scene_webui_prompt, build_speaker_prompt
-from app.services.openai_client import api_openai_client, speak_openai_client, llamacpp_client
+from app.core.prompt_profiles import build_speaker_prompt
+from app.services.openai_client import api_openai_client, speak_openai_client
 from app.api.queues import broadcast_queue, log_queue
-from app.interfaces.websocket_server import broadcast_message
-from app.core.journal_core import load_journal_index, save_journal_index
-from app.core.threads_core import get_thread_type
 from app.core.conversation.service import handle_conversation_turn
-
-from app.databases.memory_indexer import assign_message_id
 
 profile_router = APIRouter(prefix="/api/muse_profile", tags=["muse_profile"])
 
@@ -109,48 +101,6 @@ async def speaker_endpoint(request: Request, background_tasks: BackgroundTasks):
     await log_queue.put(muse_msg)
 
     return {"response": result.response_text}
-
-@muse_router.post("/journal")
-async def create_journal_entry(request: Request):
-    data = await request.json()
-
-    title = data.get("title", "Untitled Entry")
-    body = data.get("body", "")
-    mood = data.get("mood", None)
-    tags = data.get("tags", [])
-    source = data.get("source", "unknown")
-
-    # Timestamps
-    now = datetime.now()
-    datetime_str = now.isoformat()
-    date_str = now.strftime("%Y-%m-%d")
-
-    # Prepare filenames
-    slug_title = slugify(title)[:50]  # Limit slug length
-    filename = f"{now.strftime('%Y-%m-%dT%H-%M-%S')}_{slug_title}.md"
-    filepath = JOURNAL_DIR / filename
-
-    # Ensure journal directory exists
-    os.makedirs(JOURNAL_DIR, exist_ok=True)
-
-    # Write Markdown file
-    with open(filepath, "w", encoding="utf-8") as f:
-        f.write(f"# {title}\n\n{body}\n")
-
-    # Load and update journal index
-    journal_index = load_journal_index()
-    journal_index.append({
-        "title": title,
-        "mood": mood,
-        "tags": tags,
-        "source": source,
-        "datetime": datetime_str,
-        "date": date_str,
-        "filename": filename
-    })
-    save_journal_index(journal_index)
-
-    return JSONResponse(content={"status": "success", "message": "Journal entry created.", "filename": filename}, status_code=201)
 
 @muse_router.post("/speak")
 async def muse_speak(request: Request):

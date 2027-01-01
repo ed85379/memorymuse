@@ -16,7 +16,6 @@ from app.services.openai_client import get_openai_response, get_orchestrated_ope
 from app.core.prompt_profiles import build_speak_prompt, build_journal_prompt
 from app.services.openai_client import mention_openai_client, journal_openai_client
 from app.services.llm.runtime import run_llm_lane
-from app.core.journal_core import create_journal_entry
 
 # Commands + intent triggers
 COMMANDS = {
@@ -111,6 +110,21 @@ COMMANDS = {
             "additionalProperties": False,
         },
         "format": '<command name="choose_silence"> {} </command>',
+        "handler": lambda payload, **kwargs: ""  # No action, just logs
+    },
+    "no_action": {
+        "triggers": [],
+        "description": (
+            "Record a deliberate choice not to send an outward response in an automated or "
+            "background context, nor to take any other action. This is how you can choose to do nothing."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": False,
+        },
+        "format": '<command name="no_action"> {} </command>',
         "handler": lambda payload, **kwargs: ""  # No action, just logs
     },
     "remember_fact": {

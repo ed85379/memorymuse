@@ -1,8 +1,8 @@
-from app.config import muse_settings
+
 from app.core.utils import write_system_log
 from app.core.muse_responder import handle_muse_decision
 from app.core import prompt_profiles
-from app.services.openai_client import continuity_openai_client
+
 
 async def run_initiative():
     print("\nInitiative: Evaluating...")

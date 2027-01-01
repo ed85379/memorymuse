@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import humanize
 from bson import ObjectId
-from app.core import memory_core, journal_core, discovery_core, utils
+from app.core import memory_core, discovery_core, utils
 from app.databases import graphdb_connector
 from sentence_transformers import SentenceTransformer, util
 from app.databases.mongo_connector import mongo, mongo_system

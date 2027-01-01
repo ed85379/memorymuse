@@ -1,11 +1,8 @@
 # muse_initiator.py
 # This handles Muse's internal thought triggers and initiative logic
-from app.config import muse_settings
 from app.core.utils import write_system_log
-from app.core.muse_responder import handle_muse_decision
 from app.core import prompt_profiles
 from app.core.threads_core import apply_thread_summary
-from app.services.openai_client import continuity_openai_client, get_openai_response, get_orchestrated_openai_response
 from app.services.llm.runtime import run_llm_lane
 
 # <editor-fold desc="run_thread_summarization">
