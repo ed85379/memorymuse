@@ -335,6 +335,12 @@ def build_tool_bundle(tool_names):
                 "type": "web_search",
             })
 
+        elif tool_type == "tool_search":
+            tools.append(schema)
+            allowed_tools.append({
+                "type": "tool_search",
+            })
+
         elif tool_type == "mcp":
             tools.append(materialize_mcp_tool(schema, entry["connection"]))
             allowed_tools.append({
@@ -363,6 +369,11 @@ TOOL_REGISTRY = {
     "web_search": {
         "schema": {
             "type": "web_search",
+        },
+    },
+    "tool_search": {
+        "schema": {
+            "type": "tool_search",
         },
     },
 
